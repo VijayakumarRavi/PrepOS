@@ -30,6 +30,7 @@ jobs:
       - name: Check API and Worker bundle
         run: |
           npm ci --prefix api
+          npm audit --prefix api
           npm ci --prefix frontend
           npm run check --prefix api
           ./frontend/node_modules/.bin/wrangler deploy --dry-run --config wrangler.jsonc
@@ -55,7 +56,9 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci
+          npm audit
       - name: Verify Wrangler types, svelte-check & build
         run: |
           npm test

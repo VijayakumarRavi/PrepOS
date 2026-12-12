@@ -21,19 +21,19 @@ function error(status: number, code: string, message: string) {
 }
 
 export async function limitAuthRequest(
-	event: Pick<RequestEvent, 'url' | 'platform' | 'request'>,
+	event: Pick<RequestEvent, 'url' | 'request'> & { env: { UPSTASH_REDIS_REST_URL?: string; UPSTASH_REDIS_REST_TOKEN?: string } },
 	email?: unknown,
 	transport: typeof fetch = fetch
 ): Promise<Response | null> {
 	const policy = policies.get(`${event.request.method} ${event.url.pathname}`);
 	if (!policy) return null;
 
-	const env = event.platform?.env as Record<string, string | undefined> | undefined;
+	const { env } = event;
 	const url = env?.UPSTASH_REDIS_REST_URL;
 	const token = env?.UPSTASH_REDIS_REST_TOKEN;
 	const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(event.url.hostname);
 	if (loopback && !url && !token) return null;
-	const unavailable = () => error(503, 'RATE_LIMIT_UNAVAILABLE', 'Sign-in is temporarily unavailable.');
+	const unavailable = () => error(503, 'RATE_LIMIT_UNAVAILABLE', 'Account requests are temporarily unavailable. Please try again shortly.');
 	const ip = event.request.headers.get('cf-connecting-ip');
 	if (!url?.startsWith('https://') || !token || !ip) return unavailable();
 

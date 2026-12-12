@@ -4,8 +4,8 @@ import { getPlatformProxy } from 'wrangler';
 const origin = new URL(process.env.APP_URL!);
 assert.equal(origin.protocol, 'https:');
 
-type Get = (url: string) => Promise<Response>;
-const direct: Get = url => fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000) });
+type Get = (url: string, init?: RequestInit) => Promise<Response>;
+const direct: Get = (url, init) => fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(15000) });
 
 async function check(get: Get, health: Response) {
   assert.equal(health.status, 200, 'Health endpoint unavailable');
@@ -16,6 +16,12 @@ async function check(get: Get, health: Response) {
   const home = await get(origin.href);
   assert.equal(home.status, 200, 'Storefront unavailable');
   assert.match(await home.text(), /Meals that/, 'Missing storefront heading');
+  // Empty input must reach validation through the real Redis limiter without sending mail.
+  const registration = await get(new URL('/api/v1/auth/register', origin).href, {
+    method: 'POST', headers: { Origin: origin.origin, 'Content-Type': 'application/json' }, body: '{}'
+  });
+  assert.equal(registration.status, 400, 'Registration did not reach validation');
+  assert.equal((await registration.json()).error?.code, 'AUTH_ERROR');
   const profile = await get(new URL('/api/v1/profile', origin).href);
   assert.equal(profile.status, 401, 'Profile must require authentication');
 }
@@ -31,7 +37,9 @@ if (health.status === 403 && health.headers.has('cf-ray')) {
     configPath: 'scripts/smoke.jsonc', persist: false, envFiles: [], remoteBindings: true
   });
   try {
-    const internal: Get = url => proxy.env.STOREFRONT.fetch(url);
+    const internal: Get = (url, init) => proxy.env.STOREFRONT.fetch(url, {
+      ...init, headers: { ...init?.headers, 'CF-Connecting-IP': '192.0.2.42' }
+    });
     await check(internal, await internal(healthUrl));
   } finally {
     await proxy.dispose();

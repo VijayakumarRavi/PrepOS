@@ -1,7 +1,9 @@
 <script lang="ts">
 	import '../app.css';
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page as state } from '$app/state';
+	import { toStore } from 'svelte/store';
+	const page = toStore(() => ({ url: state.url }));
 	import { afterNavigate, goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth';
 	import { cartSummary } from '$lib/stores/cart';

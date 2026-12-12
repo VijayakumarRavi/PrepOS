@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page as state } from '$app/state';
+	import { toStore } from 'svelte/store';
+	const page = toStore(() => ({ params: state.params }));
 	import { apiFetch, ApiError, formatMoney } from '$lib/api';
 	import { connectLiveStream, type LiveStreamHandle } from '$lib/liveStream';
 	import type { Order } from '$lib/types';

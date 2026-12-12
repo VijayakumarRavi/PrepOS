@@ -4,7 +4,7 @@ import { limitAuthRequest } from '../src/lib/server/auth-rate-limit.ts';
 
 function event(path, host = 'shop.example', env = {}, headers = {}) {
 	const url = new URL(path, 'https://' + host);
-	return { url, request: new Request(url, { method: 'POST', headers }), platform: { env } };
+	return { url, request: new Request(url, { method: 'POST', headers }), env };
 }
 const bindings = { UPSTASH_REDIS_REST_URL: 'https://redis.example', UPSTASH_REDIS_REST_TOKEN: 'test' };
 
@@ -12,6 +12,7 @@ test('login limits both network and normalized account, with expiring counters',
 	const request = event('/api/v1/auth/login', 'shop.example', bindings, { 'cf-connecting-ip': '192.0.2.1' });
 	const commands = [];
 	const redis = (count) => async (url, init) => {
+		assert.equal(init.redirect, 'error');
 		assert.equal(url.href, 'https://redis.example/multi-exec');
 		const ops = JSON.parse(init.body);
 		commands.push(ops);
@@ -35,4 +36,12 @@ test('production fails closed on missing config, untrusted IP or Redis errors', 
 	assert.equal((await limitAuthRequest(request, 'a@example.org', async () => Response.json([{error:'ERR'}]))).status, 503);
 	assert.equal(await limitAuthRequest(event(path, 'localhost')), null);
 	assert.equal(await limitAuthRequest(event('/api/v1/menu')), null);
+});
+
+test('both Worker runtimes support rejecting redirects on authenticated subrequests', async () => {
+	const { readFile } = await import('node:fs/promises');
+	for (const config of ['../wrangler.jsonc', '../../wrangler.jsonc']) {
+		const worker = JSON.parse(await readFile(new URL(config, import.meta.url), 'utf8'));
+		assert.ok(worker.compatibility_flags.includes('fetch_redirect_error'), config);
+	}
 });

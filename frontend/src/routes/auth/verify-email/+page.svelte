@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { apiFetch, ApiError } from '$lib/api';
 	import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-svelte';
 
@@ -8,7 +8,7 @@
 	let message = 'Verifying your email token...';
 
 	onMount(async () => {
-		const token = $page.url.searchParams.get('token_hash');
+		const token = page.url.searchParams.get('token_hash');
 		if (!token) {
 			status = 'error';
 			message = 'Verification token is missing from the link.';

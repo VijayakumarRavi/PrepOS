@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { apiFetch, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth';
 	import type { OAuthProvider, UserProfile } from '$lib/types';
@@ -19,9 +19,9 @@
 	let providers: OAuthProvider[] = [];
 
 	onMount(async () => {
-		const urlErr = $page.url.searchParams.get('error');
+		const urlErr = page.url.searchParams.get('error');
 		if (urlErr) errorMsg = urlErr;
-		oauthMfa = $page.url.searchParams.get('oauth_mfa') === '1';
+		oauthMfa = page.url.searchParams.get('oauth_mfa') === '1';
 		try {
 			const res = await apiFetch<{ providers: OAuthProvider[] }>('/api/v1/auth/providers');
 			providers = res.providers;
@@ -36,7 +36,7 @@
 
 	function completeLogin(user: UserProfile) {
 		auth.setUser(user);
-		const next = oauthMfa ? $page.url.searchParams.get('next') : null;
+		const next = oauthMfa ? page.url.searchParams.get('next') : null;
 		if (next?.startsWith('/') && !next.startsWith('//') && !next.includes('\\') &&
 			new URL(next, window.location.origin).origin === window.location.origin) {
 			goto(next);

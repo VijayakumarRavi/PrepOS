@@ -6,6 +6,11 @@ on:
     paths-ignore:
       - "**.md"
   workflow_dispatch:
+    inputs:
+      verify_admin:
+        description: Test admin login with the existing bootstrap credentials
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -159,3 +164,12 @@ jobs:
             if [ "$attempt" = 3 ]; then exit 1; fi
             sleep 10
           done
+
+      - name: Verify bootstrap admin session on demand
+        if: contains(github.event.head_commit.message, '[verify-admin]') || inputs.verify_admin
+        working-directory: frontend
+        timeout-minutes: 2
+        env:
+          BOOTSTRAP_ADMIN_EMAIL: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
+          BOOTSTRAP_ADMIN_PASSWORD: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
+        run: node scripts/admin-smoke.ts

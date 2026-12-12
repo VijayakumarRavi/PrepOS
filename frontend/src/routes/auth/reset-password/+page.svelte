@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { apiFetch, ApiError } from '$lib/api';
 	import { AlertCircle, CheckCircle2, Lock } from 'lucide-svelte';
 
@@ -16,7 +16,7 @@
 			errorMsg = 'Passwords do not match.';
 			return;
 		}
-		const token = $page.url.searchParams.get('token_hash');
+		const token = page.url.searchParams.get('token_hash');
 		if (!token) {
 			errorMsg = 'Missing password reset token.';
 			return;

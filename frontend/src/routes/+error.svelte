@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page as state } from '$app/state';
+	import { toStore } from 'svelte/store';
+	const page = toStore(() => ({ status: state.status, error: state.error }));
 	import { auth } from '$lib/stores/auth';
 	import { AlertTriangle, ArrowLeft, Home, UtensilsCrossed } from 'lucide-svelte';
 

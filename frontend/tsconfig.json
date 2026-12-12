@@ -1,13 +1,6 @@
 {
-  "extends": "./.svelte-kit/tsconfig.json",
-  "compilerOptions": {
-    "allowJs": true,
-    "checkJs": true,
-    "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
-    "sourceMap": true,
-    "strict": true
-  }
+  "extends": "$app/tsconfig",
+  "include": ["src", "tests/**/*.ts", "scripts", "*"],
+  "exclude": ["src/service-worker"],
+  "compilerOptions": { "strict": true }
 }

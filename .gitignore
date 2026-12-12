@@ -18,3 +18,11 @@ infra/*.tfstate.*
 infra/terraform.tfvars
 infra/backend.hcl
 infra/crash*.log
+
+.dev.vars
+.dev.vars.*
+supabase/.temp/
+
+/api/node_modules/
+/frontend/test-results/
+/frontend/playwright-report/

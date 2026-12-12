@@ -53,7 +53,7 @@
 			</p>
 
 			{#if errorMsg}
-				<div class="mt-4 p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-sm flex items-start gap-2">
+				<div role="alert" class="mt-4 p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-sm flex items-start gap-2">
 					<AlertCircle size={16} class="mt-0.5 shrink-0" />
 					<span>{errorMsg}</span>
 				</div>
@@ -65,7 +65,7 @@
 					<div class="relative">
 						<User size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
 						<input
-							id="name"
+							id="name" name="name" autocomplete="name"
 							type="text"
 							required
 							bind:value={full_name}
@@ -80,7 +80,7 @@
 					<div class="relative">
 						<Mail size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
 						<input
-							id="reg-email"
+							id="reg-email" name="reg-email" autocomplete="username" spellcheck="false"
 							type="email"
 							required
 							bind:value={email}
@@ -95,7 +95,7 @@
 					<div class="relative">
 						<Phone size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
 						<input
-							id="phone"
+							id="phone" name="phone" autocomplete="tel"
 							type="tel"
 							bind:value={phone}
 							placeholder="+1 555 0199"
@@ -109,7 +109,7 @@
 					<div class="relative">
 						<Lock size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
 						<input
-							id="reg-password"
+							id="reg-password" name="reg-password" autocomplete="new-password"
 							type="password"
 							required
 							minlength="8"

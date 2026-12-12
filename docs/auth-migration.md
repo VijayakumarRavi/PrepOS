@@ -1,0 +1,14 @@
+# Switch PrepOS accounts to Supabase Auth
+
+Rehearse on an isolated copy first. Preserve a restorable database backup and both previous Worker versions. Put the storefront in maintenance during the final import and deployment so legacy writes cannot race reconciliation.
+
+1. The production workflow runs CI, applies the SQLx migrations, and runs `api/provision.ts`. It obtains Supabase project keys from the management API and applies the storefront origin, callback, email templates, SMTP, current-password requirement and TOTP configuration. Google and custom OIDC require provider credentials in Supabase and a comma-separated list of enabled IDs in `SUPABASE_OAUTH_PROVIDERS`.
+2. Migration 0010 creates profiles by UUID and synchronizes confirmed addresses. A UUID or email collision stops deployment for review. The importer keeps each pending profile’s UUID, role and order history. Completed profiles drop out of the retry set. The verified, active bootstrap admin receives the configured initial password only if the admin email matches. Other password users need email recovery.
+3. Disabled accounts and legacy TOTP users are imported on hold. Keep deactivated accounts disabled. For a legacy TOTP account, verify ownership with the existing second factor or the established assisted-recovery procedure. Under operator supervision, unban only that identity, establish its new Supabase TOTP factor and confirm AAL2 before clearing its legacy lock. Use a supervised provider enrollment flow because PrepOS blocks protected routes while the legacy lock is set. Old backup codes and sessions expire at cutover. A fresh database reserves the configured bootstrap owner before creating its identity.
+4. The workflow checks the mapping before deploying. To repeat the check locally, run `psql -X -v ON_ERROR_STOP=1 -f scripts/check-auth-cutover.sql`. Deploy both Workers with the same Supabase URL and publishable key. Provision Redis rate-limit bindings on the storefront. Test confirmation, recovery, staff sign-in, OAuth, TOTP, order ownership, logout and deactivation in staging and again before reopening traffic.
+
+## Rollback and retirement
+
+If the cutover fails, close traffic and roll both Workers back together. Review new signups, email/password changes, bans and MFA changes since the switch. Reconcile or hold those accounts before reopening legacy login, as legacy credentials can represent an earlier security state. A Worker rollback alone does not roll back credentials. Keep the UUID mappings and order rows.
+
+After the agreed rollback period, retire the Worker session secret, old OAuth and admin bootstrap credentials, obsolete auth bindings, password hashes, legacy OAuth mappings and old TOTP secrets/backup codes through a reviewed cleanup migration. Preserve any outstanding MFA holds. Leave invoice mail credentials in place. Let legacy Redis session, challenge and reset keys expire without flushing the shared database.

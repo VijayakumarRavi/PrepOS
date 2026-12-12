@@ -4,9 +4,9 @@ export type ThemeMode = 'dark' | 'light';
 
 function createThemeStore() {
 	const initial: ThemeMode =
-		typeof window !== 'undefined' && localStorage.getItem('prepos_theme') === 'light'
-			? 'light'
-			: 'dark';
+		typeof window !== 'undefined' && localStorage.getItem('prepos_theme') === 'dark'
+			? 'dark'
+			: 'light';
 
 	const { subscribe, set, update } = writable<ThemeMode>(initial);
 
@@ -27,9 +27,9 @@ function createThemeStore() {
 		subscribe,
 		init() {
 			const saved =
-				typeof window !== 'undefined' && localStorage.getItem('prepos_theme') === 'light'
-					? 'light'
-					: 'dark';
+				typeof window !== 'undefined' && localStorage.getItem('prepos_theme') === 'dark'
+					? 'dark'
+					: 'light';
 			apply(saved);
 			set(saved);
 		},

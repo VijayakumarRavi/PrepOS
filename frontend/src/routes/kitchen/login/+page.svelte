@@ -7,20 +7,20 @@
 
 	let email = '';
 	let password = '';
-	let mfaToken = '';
+	let mfaRequired = false;
 	let totpCode = '';
 	let errorMsg = '';
 	let loading = false;
 
 	type PartnerLoginResult =
-		| { mfa_required: true; mfa_token: string }
+		| { mfa_required: true }
 		| { mfa_required?: false; user: UserProfile };
 
 	async function finalizePartnerUser(user: UserProfile) {
 		if (user.role !== 'admin' && user.role !== 'kitchen_staff') {
 			await apiFetch('/api/v1/auth/logout', { method: 'POST' });
 			errorMsg = 'This portal is restricted to kitchen staff and owners. Use the customer login instead.';
-			mfaToken = '';
+			mfaRequired = false;
 			totpCode = '';
 			return;
 		}
@@ -37,7 +37,7 @@
 				body: JSON.stringify({ email, password })
 			});
 			if ('mfa_required' in res && res.mfa_required) {
-				mfaToken = res.mfa_token;
+				mfaRequired = true;
 				totpCode = '';
 				return;
 			}
@@ -57,7 +57,7 @@
 		try {
 			const res = await apiFetch<{ user: UserProfile }>('/api/v1/auth/login/2fa', {
 				method: 'POST',
-				body: JSON.stringify({ mfa_token: mfaToken, code: totpCode.trim() })
+				body: JSON.stringify({ code: totpCode.trim() })
 			});
 			await finalizePartnerUser(res.user);
 		} catch (e) {
@@ -81,13 +81,13 @@
 		</div>
 
 		{#if errorMsg}
-			<div class="mt-4 p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-sm flex items-start gap-2">
+			<div role="alert" class="mt-4 p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-sm flex items-start gap-2">
 				<AlertCircle size={16} class="mt-0.5 shrink-0" />
 				<span>{errorMsg}</span>
 			</div>
 		{/if}
 
-		{#if mfaToken}
+		{#if mfaRequired}
 			<form on:submit|preventDefault={handlePartner2fa} class="mt-6 space-y-4">
 				<div>
 					<label for="p-totp" class="block text-sm font-medium text-ink mb-1">2FA Verification Code</label>
@@ -99,7 +99,7 @@
 							required
 							autocomplete="one-time-code"
 							bind:value={totpCode}
-							placeholder="6-digit code or backup code"
+							placeholder="6-digit code"
 							class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-border bg-canvas text-sm font-mono tracking-wider text-ink focus:outline-none focus:border-ember"
 						/>
 					</div>
@@ -117,7 +117,7 @@
 				<button
 					type="button"
 					on:click={() => {
-						mfaToken = '';
+						mfaRequired = false;
 						totpCode = '';
 						errorMsg = '';
 					}}
@@ -133,7 +133,7 @@
 				<div class="relative">
 					<Mail size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
 					<input
-						id="p-email"
+						id="p-email" name="p-email" autocomplete="username" spellcheck="false"
 						type="email"
 						required
 						bind:value={email}
@@ -148,7 +148,7 @@
 				<div class="relative">
 					<Lock size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
 					<input
-						id="p-pass"
+						id="p-pass" name="p-pass" autocomplete="current-password"
 						type="password"
 						required
 						bind:value={password}

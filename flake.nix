@@ -13,23 +13,7 @@
       in
       {
         devShells.default = pkgs.mkShell {
-          packages = with pkgs; [
-            rustc
-            cargo
-            rustfmt
-            clippy
-            llvmPackages.lld
-            binaryen
-            worker-build
-            pkg-config
-            openssl
-            sqlite
-            libiconv
-          ];
-
-          shellHook = ''
-            export RUST_BACKTRACE=1
-          '';
+          packages = with pkgs; [ nodejs_24 postgresql sqlx-cli opentofu ];
         };
       });
 }

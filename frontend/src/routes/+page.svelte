@@ -10,7 +10,10 @@
 		CheckCircle2,
 		Flag,
 		Star,
-		UtensilsCrossed
+		MapPin,
+		CookingPot,
+		Bike,
+		NotebookTabs
 	} from 'lucide-svelte';
 
 	let kitchen: KitchenInfo | null = null;
@@ -21,6 +24,7 @@
 		reviews: []
 	};
 	let loading = true;
+	let reviewUnavailable = false;
 
 	// Customer Review Composer
 	let rating = 5;
@@ -36,19 +40,17 @@
 	$: signatureDishes = menuItems.filter((d) => d.is_available).slice(0, 4);
 
 	onMount(async () => {
-		try {
-			const [menuRes, revRes] = await Promise.all([
-				apiFetch<{ kitchen: KitchenInfo; items: MenuItem[] }>('/api/v1/menu'),
-				apiFetch<PublicReviewsResponse>('/api/v1/reviews')
-			]);
-			kitchen = menuRes.kitchen;
-			menuItems = menuRes.items;
-			reviewsData = revRes;
-		} catch {
-			// graceful initial state
-		} finally {
-			loading = false;
+		const [menu, reviews] = await Promise.allSettled([
+			apiFetch<{ kitchen: KitchenInfo; items: MenuItem[] }>('/api/v1/menu'),
+			apiFetch<PublicReviewsResponse>('/api/v1/reviews')
+		]);
+		if (menu.status === 'fulfilled') {
+			kitchen = menu.value.kitchen;
+			menuItems = menu.value.items;
 		}
+		if (reviews.status === 'fulfilled') reviewsData = reviews.value;
+		else reviewUnavailable = true;
+		loading = false;
 	});
 
 	function handleFilePick(e: Event) {
@@ -86,10 +88,11 @@
 			revFiles = [];
 
 			if (created.moderation_status === 'approved') {
-				revMsg = 'Review published to verified feedback list';
+				revMsg = 'Review published';
+				reviewUnavailable = false;
 				reviewsData = await apiFetch<PublicReviewsResponse>('/api/v1/reviews');
 			} else {
-				revMsg = 'Submitted for safety moderation review before public listing';
+				revMsg = 'Thanks, your review is awaiting moderation';
 			}
 		} catch (e) {
 			revErr = e instanceof ApiError ? e.message : 'Unable to submit review';
@@ -111,164 +114,91 @@
 	}
 </script>
 
-<div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-16">
-	<!-- Editorial Culinary Hero (Asymmetric split with live dish showcase) -->
-	<section class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center pt-2">
-		<div class="lg:col-span-6 space-y-6">
-			<div class="flex items-center gap-3 text-xs text-ink-secondary tabular-nums">
-				<span class="inline-flex items-center gap-2 text-ink font-medium">
-					<span class={kitchen?.is_accepting_orders !== false ? 'live-dot' : 'live-dot-ember'}></span>
-					{kitchen?.is_accepting_orders !== false ? 'Kitchen open' : 'Orders paused'}
-				</span>
-				<span class="text-ink-muted">·</span>
-				<span>Avg prep {kitchen?.default_prep_minutes ?? 20} min</span>
-				<span class="text-ink-muted">·</span>
-				<span>Bengaluru delivery &amp; pickup</span>
-			</div>
+<svelte:head>
+	<meta name="description" content="Order freshly cooked meals from PrepOS in Bengaluru. Choose your dishes, pick delivery or pickup and follow your order from the kitchen." />
+</svelte:head>
 
-			<h1 class="text-4xl sm:text-5xl font-medium tracking-tight text-ink leading-[1.06]">
-				Chargrilled bowls &amp; slow-dum biryani, cooked to order
-			</h1>
+<section class="hero wrap">
+	<div class="intro">
+		<p class="location"><MapPin size={18} strokeWidth={1.8} /> Bengaluru, India</p>
+		<h1>Meals that<br />taste like <span>home.</span></h1>
+		<p class="lead">Freshly cooked Indian meals, packed in our kitchen and delivered to your door. Prefer to pick up? We’ll have it ready for you.</p>
+		<div class="actions">
+			<a class="primary" href="/menu">View menu <ArrowRight size={20} strokeWidth={1.8} /></a>
+			{#if $auth.user}
+				<a class="secondary" href="/orders">Track my orders</a>
+			{:else}
+				<a class="secondary" href="#how">How it works</a>
+			{/if}
+		</div>
+	</div>
+	<img
+		class="meal"
+		src="/thali.webp"
+		srcset="/thali-small.webp 640w, /thali.webp 1254w"
+		sizes="(max-width: 760px) 90vw, (max-width: 1280px) 45vw, 572px"
+		width="1254" height="1254"
+		fetchpriority="high"
+		alt="Steel thali with chapatis, rice, paneer curry, dal, beetroot and cucumber raita"
+	/>
+</section>
 
-			<p class="text-base sm:text-lg text-ink-secondary leading-relaxed max-w-xl">
-				Every dish is fired fresh in small batches when you place your order, packed in sealed kraft containers, and delivered straight from our kitchen across Bengaluru.
-			</p>
+<section id="how" aria-label="How it works">
+	<ol class="wrap">
+		<li>
+			<NotebookTabs size={36} strokeWidth={1.5} />
+			<div><h2>Choose your meal</h2><p>Pick your dishes and extras</p></div>
+		</li>
+		<li>
+			<CookingPot size={36} strokeWidth={1.5} />
+			<div><h2>We cook to order</h2><p>Follow the prep in your orders</p></div>
+		</li>
+		<li>
+			<Bike size={36} strokeWidth={1.5} />
+			<div><h2>Delivery or pickup</h2><p>At your door or at our kitchen</p></div>
+		</li>
+	</ol>
+</section>
 
-			<div class="flex flex-wrap items-center gap-3 pt-1">
-				<a
-					href="/menu"
-					class="h-11 px-5 rounded-lg bg-ember hover:bg-ember-hover text-white font-medium text-sm inline-flex items-center gap-2 transition-colors"
-				>
-					<span>Order from menu</span>
-					<ArrowRight size={16} strokeWidth={1.5} />
-				</a>
-				{#if $auth.user}
-					<a
-						href="/orders"
-						class="h-11 px-5 rounded-lg bg-surface border border-border hover:bg-subtle text-ink font-medium text-sm inline-flex items-center transition-colors"
-					>
-						Track my orders
-					</a>
-				{:else}
-					<a
-						href="/auth/register"
-						class="h-11 px-5 rounded-lg bg-surface border border-border hover:bg-subtle text-ink font-medium text-sm inline-flex items-center transition-colors"
-					>
-						Create account
-					</a>
+<div class="wrap sections">
+	<section aria-labelledby="today">
+		<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+			<div>
+				<h2 id="today">Today’s menu</h2>
+				{#if kitchen && signatureDishes.length}
+					<p class="text-sm text-ink-secondary mt-2">
+						{kitchen.is_accepting_orders ? 'Kitchen open' : 'Orders paused'}
+						{#if kitchen.is_accepting_orders} · About {kitchen.default_prep_minutes} min to prepare{/if}
+					</p>
 				{/if}
 			</div>
-
-			<dl class="grid grid-cols-2 gap-6 pt-4 border-t border-border max-w-sm tabular-nums">
-				<div>
-					<dt class="text-xs text-ink-muted">Guest rating</dt>
-					<dd class="mt-1 text-xl font-medium text-ink">
-						{reviewsData.total_reviews > 0 ? `${reviewsData.average_rating.toFixed(1)} / 5` : 'New'}
-					</dd>
-				</div>
-				<div>
-					<dt class="text-xs text-ink-muted">Avg prep time</dt>
-					<dd class="mt-1 text-xl font-medium text-ink">{kitchen?.default_prep_minutes ?? 20} min</dd>
-				</div>
-			</dl>
+			{#if signatureDishes.length}
+				<a href="/menu" class="secondary">Full menu <ArrowRight size={18} /></a>
+			{/if}
 		</div>
-
-		<!-- Hero Visual Moment: PrepOS Culinary Brand Showcase -->
-		<div class="lg:col-span-6">
-			<div class="bg-surface border border-border rounded-2xl p-6 sm:p-8 space-y-6">
-				<div class="flex items-center gap-4">
-					<span class="w-14 h-14 rounded-2xl bg-ember text-white flex items-center justify-center shrink-0">
-						<UtensilsCrossed size={26} strokeWidth={1.6} />
-					</span>
-					<div>
-						<p class="text-xl font-semibold tracking-tight text-ink">
-							{kitchen?.name ?? 'PrepOS Cloud Kitchen'}
-						</p>
-						<p class="text-xs text-ink-secondary mt-0.5">
-							Small-batch Bengaluru kitchen · Crafted fresh to order
-						</p>
-					</div>
-				</div>
-
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border text-xs">
-					<div class="p-3 rounded-xl bg-canvas border border-border space-y-1">
-						<span class="text-ink-muted">Kitchen Hours</span>
-						<p class="font-medium text-ink">Daily · 11:00 AM – 11:30 PM</p>
-					</div>
-					<div class="p-3 rounded-xl bg-canvas border border-border space-y-1">
-						<span class="text-ink-muted">Delivery Zones</span>
-						<p class="font-medium text-ink">Indiranagar, Horamavu &amp; Koramangala</p>
-					</div>
-				</div>
-
-				<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary pt-1">
-					<span>Sealed eco-kraft packaging · Direct kitchen prices</span>
-					<a href="/menu" class="font-medium text-ember hover:underline">Explore menu &rarr;</a>
-				</div>
-			</div>
-		</div>
-	</section>
-
-	<!-- Signature Dishes with Real Photography -->
-	<section class="space-y-6">
-		<div class="flex items-end justify-between gap-4 border-b border-border pb-4">
-			<div>
-				<h2 class="text-2xl font-medium tracking-tight text-ink">Today on the pass</h2>
-				<p class="mt-1 text-sm text-ink-secondary">Live menu items synced directly with today’s kitchen prep stock</p>
-			</div>
-			<a href="/menu" class="text-sm font-medium text-ember hover:underline inline-flex items-center gap-1 shrink-0">
-				<span>Full menu</span>
-				<ArrowRight size={15} strokeWidth={1.5} />
-			</a>
-		</div>
-
 		{#if loading}
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-				{#each [1, 2, 3, 4] as _}
-					<div class="h-64 rounded-2xl bg-surface border border-border animate-pulse"></div>
-				{/each}
-			</div>
+			<p class="text-ink-secondary" role="status">Checking today’s dishes…</p>
+		{:else if !kitchen}
+			<p class="text-ink-secondary" role="status">The kitchen menu is temporarily unavailable.</p>
+		{:else if !signatureDishes.length}
+			<p class="text-ink-secondary">There are no dishes available right now. Check back soon.</p>
 		{:else}
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+			<div class="dishes">
 				{#each signatureDishes as dish (dish.id)}
 					{@const base = dish.variants.find((v) => v.is_default) ?? dish.variants[0]}
-					<a
-						href="/menu"
-						class="bg-surface border border-border rounded-2xl p-3 flex flex-col justify-between gap-3 hover:border-ink-muted/30 transition-colors"
-					>
-						<div class="space-y-3">
-							<div class="aspect-[4/3] rounded-xl overflow-hidden bg-subtle">
-								{#if dish.image_url}
-									<img
-										src={dish.image_url}
-										alt={dish.name}
-										loading="lazy"
-										class="w-full h-full object-cover"
-									/>
-								{:else}
-									<div class="w-full h-full flex items-center justify-center text-ink-muted">
-										<UtensilsCrossed size={24} strokeWidth={1.5} />
-									</div>
-								{/if}
-							</div>
-
-							<div class="px-1">
-								<div class="flex items-center gap-2 text-xs text-ink-muted tabular-nums">
-									<span class={dish.is_veg ? 'veg-mark' : 'nonveg-mark'}></span>
-									<span>{dish.category_name}</span>
-									<span>·</span>
-									<span>{dish.prep_time_minutes}m</span>
-								</div>
-								<h3 class="mt-1.5 text-sm font-medium text-ink leading-snug">{dish.name}</h3>
-								<p class="mt-1 text-xs text-ink-secondary line-clamp-2 leading-relaxed">{dish.description}</p>
-							</div>
-						</div>
-
-						<div class="px-1 pt-2 border-t border-border flex items-center justify-between text-sm">
-							<span class="font-medium text-ink tabular-nums">
-								{base ? formatMoney(base.price_direct_cents) : '—'}
-							</span>
-							<span class="text-xs font-medium text-ember">Order</span>
+					<a class="dish" href={'/menu?dish=' + encodeURIComponent(dish.id)}>
+						{#if dish.image_url}
+							<img src={dish.image_url} alt="" loading="lazy" class="w-full aspect-[4/3] object-cover rounded-xl mb-4" />
+						{/if}
+						<p class="flex items-center gap-2 text-sm text-ink-secondary">
+							<span aria-label={dish.is_veg ? 'Vegetarian' : 'Non-vegetarian'} role="img" class={dish.is_veg ? 'veg-mark' : 'nonveg-mark'}></span>
+							{dish.category_name} · {dish.prep_time_minutes} min
+						</p>
+						<h3 class="font-semibold text-lg mt-2">{dish.name}</h3>
+						<p class="mt-1 text-sm text-ink-secondary line-clamp-2">{dish.description}</p>
+						<div class="mt-4 flex justify-between font-semibold">
+							<span>{base ? formatMoney(base.price_direct_cents) : 'See options'}</span>
+							<ArrowRight size={20} />
 						</div>
 					</a>
 				{/each}
@@ -281,12 +211,18 @@
 		<div class="lg:col-span-7 space-y-5">
 			<div>
 				<h2 class="text-2xl font-medium tracking-tight text-ink">Customer reviews</h2>
-				<p class="mt-1 text-sm text-ink-secondary tabular-nums">
-					{reviewsData.average_rating.toFixed(1)} average across {reviewsData.total_reviews} {reviewsData.total_reviews === 1 ? 'review' : 'reviews'}
-				</p>
+				{#if reviewsData.total_reviews}
+					<p class="mt-2 text-sm text-ink-secondary tabular-nums">
+						{reviewsData.average_rating.toFixed(1)} average across {reviewsData.total_reviews} {reviewsData.total_reviews === 1 ? 'review' : 'reviews'}
+					</p>
+				{/if}
 			</div>
 
-			{#if reviewsData.reviews.length === 0}
+			{#if loading}
+				<p role="status">Loading reviews…</p>
+			{:else if reviewUnavailable}
+				<p role="status">Reviews are temporarily unavailable.</p>
+			{:else if reviewsData.reviews.length === 0}
 				<div class="bg-surface border border-border rounded-2xl p-6 text-sm text-ink-secondary">
 					No reviews published yet. Share photos and feedback from your recent order
 				</div>
@@ -494,3 +430,106 @@
 		</aside>
 	</section>
 </div>
+
+<style>
+	.wrap {
+		max-width: 1280px;
+		margin-inline: auto;
+		padding-inline: 32px;
+	}
+	.hero {
+		display: grid;
+		grid-template-columns: 51% 49%;
+		align-items: center;
+		padding-block: clamp(48px, 4.2vw, 72px);
+	}
+	.location {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-weight: 600;
+		font-size: 15px;
+		margin-bottom: 24px;
+	}
+	.location :global(svg), h1 span { color: var(--color-ember); }
+	:global(html.dark) .location :global(svg), :global(html.dark) h1 span { color: #ffac7d; }
+	h1, h2 { font-family: Fraunces, Georgia, serif; font-weight: 500; }
+	h1 {
+		font-size: clamp(48px, 6.4vw, 88px);
+		line-height: 1.04;
+		letter-spacing: -0.055em;
+	}
+	.lead {
+		margin-block: 24px 32px;
+		max-width: 460px;
+		color: var(--color-ink-secondary);
+		font-size: clamp(16px, 1.3vw, 18px);
+		line-height: 1.7;
+	}
+	.meal {
+		justify-self: end;
+		width: min(100%, 572px);
+		filter: drop-shadow(0 16px 14px rgb(32 23 4 / 13%));
+	}
+	.actions, .primary, .secondary { display: flex; align-items: center; }
+	.actions { gap: 32px; flex-wrap: wrap; }
+	.primary, .secondary {
+		gap: 12px;
+		font-size: 16px;
+		font-weight: 600;
+		min-height: 48px;
+	}
+	.primary {
+		background: var(--color-ember);
+		color: white;
+		padding: 16px 28px;
+		border-radius: 100px;
+		transition: background-color 160ms ease-out;
+	}
+	.primary:hover { background: var(--color-ember-hover); }
+	.secondary { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+	.secondary:hover { text-decoration-thickness: 2px; }
+	#how, #reviews { scroll-margin-top: 96px; }
+	#how { background: #183e31; color: #fffaf0; }
+	#how ol { display: flex; padding-block: 40px; }
+	#how li {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 20px;
+		flex: 1;
+	}
+	#how li + li { border-left: 1px solid #fffaf044; }
+	#how li :global(svg) { color: #ffcd88; flex-shrink: 0; }
+	#how h2 { font-size: clamp(18px, 1.8vw, 24px); letter-spacing: -0.02em; }
+	#how p { font-size: 14px; color: #e1e8db; margin-top: 4px; }
+	.sections { padding-block: 72px; }
+	.sections h2 { font-size: clamp(32px, 3.4vw, 48px); letter-spacing: -0.04em; line-height: 1.14; }
+	.dishes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(256px, 100%), 1fr)); gap: 24px; }
+	.dish { padding-block: 20px; border-top: 1px solid var(--color-border); }
+	.dish:hover h3 { text-decoration: underline; }
+	#reviews { margin-top: 64px; padding-top: 56px; border-top: 1px solid var(--color-border); }
+	@media (max-width: 960px) {
+		#how li { gap: 12px; }
+		#how p { font-size: 12px; }
+		#how li :global(svg) { width: 28px; }
+		.actions { gap: 20px; }
+		.lead { padding-right: 16px; }
+	}
+	@media (max-width: 760px) {
+		.wrap { padding-inline: 20px; }
+		.hero { grid-template-columns: 1fr; padding-block: 40px; gap: 40px; }
+		.intro, .meal { width: min(100%, 480px); justify-self: center; }
+		h1 { font-size: clamp(40px, 12vw, 68px); }
+		.location { margin-bottom: 16px; font-size: 14px; }
+		.lead { margin-block: 16px 24px; padding: 0; }
+		.primary, .secondary { font-size: 14px; }
+		.primary { padding: 12px 20px; }
+		#how ol { flex-direction: column; padding-block: 12px; max-width: 480px; }
+		#how li { justify-content: start; padding-block: 20px; gap: 20px; }
+		#how li + li { border-left: 0; border-top: 1px solid #fffaf044; }
+		#how p { font-size: 14px; }
+		.sections { padding-block: 48px; }
+		#reviews { margin-top: 40px; padding-top: 40px; }
+	}
+</style>

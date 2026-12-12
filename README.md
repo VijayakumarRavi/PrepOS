@@ -1,63 +1,24 @@
-# PrepOS — Cloud Kitchen Platform (Cloudflare Workers Free + Supabase + Upstash)
+# PrepOS
 
-PrepOS is a full-stack Cloud Kitchen Operations & Customer Ordering platform inspired by Swiggy, Zomato, and Uber Eats Partner apps. It runs **100% serverless without Docker** on **Cloudflare Workers Free Plan + Hyperdrive + R2**, **Supabase PostgreSQL 17**, and **Upstash Redis**.
+PrepOS runs two TypeScript Workers. SvelteKit serves the storefront and kitchen console, manages Supabase Auth cookies and limits auth requests with Upstash. It calls the private Hono API through a Cloudflare service binding. The API checks Supabase sessions and database roles, runs transactions through Hyperdrive, stores images in R2 and drains the invoice outbox after delivery and every five minutes.
 
----
+## Local development
 
-## Architecture (Zero Containers · Free-Tier Ready)
+Use Node 24. Run `npm ci --prefix api` and `npm ci --prefix frontend`. Start Supabase with `supabase start` and apply the database migrations with `sqlx migrate run --source migrations`. Set DATABASE_URL and local Worker settings from .env.example. Supply API bindings in .dev.vars, and the Supabase URL and publishable key in frontend/.env.local. Run `frontend/node_modules/.bin/wrangler dev --port 8787` and `npm run dev --prefix frontend` in separate terminals.
 
-* **API Worker (`prepos-api` in `src/`, `migrations/`, `templates/`, `wrangler.jsonc`)**
-  * **Rust (`workers-rs` / `wasm32-unknown-unknown`) + `tokio-postgres`**: Compiles to WebAssembly and runs directly on Cloudflare Workers Free Tier.
-  * **Supabase PostgreSQL 17 via Cloudflare Hyperdrive (`DB` binding)**: Normalized 3NF schema, `BIGINT` minor-unit currency, atomic `SELECT ... FOR UPDATE` inventory deduction/restoration, and RLS lockdown (`migrations/0009_supabase_rls_lockdown.sql`).
-  * **Upstash Redis REST (`HTTPS`)**: Hashed session store (`sess:<sha256>`), single-use verification and reset tokens, browser-bound OAuth2/OIDC PKCE state, TOTP replay defense, and rate limits.
-  * **Cloudflare R2 (`MEDIA_BUCKET` binding)**: Direct native R2 binding for magic-byte-verified user avatars, dish photos, and review images (`<= 5 MB`, PNG/JPEG/WebP).
-  * **Auth & Async Email (`MiniJinja v0.32` + `ctx.waitUntil`)**: Web Crypto PBKDF2-SHA256 password hashing (`100_000` iterations, `SubtleCrypto`), Web Crypto RS256 OIDC/Google verification, TOTP 2FA + backup codes, and non-blocking HTML email delivery via Resend REST, Brevo REST, or SMTP (`465`/`587`).
-* **Storefront Worker (`prepos-cloud-kitchen` in `frontend/`, `frontend/wrangler.jsonc`)**
-  * **SvelteKit v1 + TypeScript v5 + TailwindCSS v3.3 + Pure CSS3**:
-    * **Customer Storefront (`/`, `/menu`, `/orders`, `/orders/[id]`, `/profile`, `/auth/*`)**: Email/password registration with email verification, password reset, Google/OIDC PKCE login, saved map delivery addresses, live stock-synced menu, variant/add-on customizer, and order tracking with 10s visibility-aware polling fallback.
-    * **Kitchen & Partner Console (`/kitchen`)**: Role-gated live KDS queue, batch prep summary, Walk-in/Swiggy/Zomato/UberEats order logger, bi-directional inventory ledger, P&L & channel economics reporting, menu editor, and NSFW review moderation.
-  * **Service Binding (`env.API -> prepos-api`)**: `frontend/src/hooks.server.ts` routes `/api/*` straight to `prepos-api` inside Cloudflare's edge with zero public API subdomain exposure.
+## Tests
 
----
+CI creates a disposable PostgreSQL database with a minimal Auth schema for integration tests. Follow the setup sequence in .github/workflows/ci.yml with TEST_DATABASE_URL pointing to an empty test database. Run `npm test --prefix api` and `npm run check --prefix api`. For the storefront run `npm test`, `npm run check`, `npm run build`, `npx playwright install chromium` and `npm run test:e2e` from frontend/.
 
-## Infrastructure as Code (OpenTofu) & Push-to-Deploy CI/CD
+## Deployment
 
-All cloud resources live in [`infra/`](infra/) with **OpenTofu remote state stored in Cloudflare R2 (`terraform-state`) with S3 `.tflock` lockfile locking** (`use_lockfile = true`).
+GitHub Actions gates production on the reusable CI workflow. OpenTofu uses the R2 terraform-state bucket and provisions Hyperdrive, media storage, Redis and the storefront domain. The deployment reconciles Auth and database migrations, ships both Workers with their bindings, then checks HTTPS, the menu and database health. See [account migration and rollback](docs/auth-migration.md).
 
-* **`.github/workflows/ci.yml`**: Runs `cargo fmt --check`, `cargo test`, `cargo clippy --target wasm32-unknown-unknown`, SvelteKit `cf:types`/`check`/`build`/`cf:dry-run`, and OpenTofu `fmt`/`validate`.
-* **`.github/workflows/infra.yml`**: Plans infrastructure changes on pull requests.
-* **`.github/workflows/deploy.yml`**: Automatically runs on every `push` to `master`/`main`:
-  1. Applies OpenTofu base resources (R2 bucket + CORS, Upstash Redis database, Cloudflare Hyperdrive config, Supabase project settings).
-  2. Applies `migrations/` to Supabase via `sqlx migrate run`.
-  3. Builds & deploys the Rust API Worker (`prepos-api`) + syncs secrets via `wrangler secret bulk`.
-  4. Builds & deploys the SvelteKit Storefront Worker (`prepos-cloud-kitchen`).
-  5. Binds custom DNS/Worker domain when domain secrets are configured.
+Set these GitHub Actions secrets for deployment.
 
-### GitHub Repository Secrets (Public Repo Safe)
+- Cloudflare and state storage — CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ZONE_ID, CLOUDFLARE_WORKERS_SUBDOMAIN, DOMAIN_NAME, R2_STATE_ACCESS_KEY_ID, R2_STATE_SECRET_ACCESS_KEY
+- Supabase — SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD, SUPABASE_DB_URL, SUPABASE_PROJECT_REF
+- Redis — UPSTASH_EMAIL, UPSTASH_API_KEY
+- Owner and email — BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD, SMTP_FROM, SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD
 
-Store **all** credentials and identifying values as **GitHub Actions Secrets** (`Settings -> Secrets and variables -> Actions -> Secrets`) — leave public `Variables` empty:
-
-* **OpenTofu & Migrations**: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_WORKERS_SUBDOMAIN`, `R2_STATE_ACCESS_KEY_ID`, `R2_STATE_SECRET_ACCESS_KEY`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`, `SUPABASE_DB_URL` (Supavisor Session Pooler `:5432` URI), `UPSTASH_EMAIL`, `UPSTASH_API_KEY`
-* **Optional Custom Domain**: `DOMAIN_NAME`, `CLOUDFLARE_ZONE_ID`
-* **Worker App Secrets**: `SESSION_SECRET`, `SMTP_FROM`, plus one email transport (`RESEND_API_KEY`, `BREVO_API_KEY`, or `SMTP_HOST`/`SMTP_PORT`/`SMTP_USERNAME`/`SMTP_PASSWORD`), optional `KITCHEN_TIME_ZONE`, optional `BOOTSTRAP_ADMIN_EMAIL`/`BOOTSTRAP_ADMIN_PASSWORD`/`BOOTSTRAP_ADMIN_NAME`, and optional `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` / `OIDC_*`.
-
----
-
-## Local Development (`wrangler dev` + Nix Shell)
-
-```bash
-cp .env.example .env
-# 1. Start or point local Postgres 15+ and run migrations:
-nix-shell --run "sqlx migrate run --source ./migrations"
-
-# 2. Configure local API secrets in .dev.vars (or set DATABASE_URL/Upstash vars) and run the Rust Worker:
-nix-shell --run "npx --prefix frontend wrangler dev --port 8787"
-
-# 3. In a second terminal, run the SvelteKit frontend:
-cd frontend
-npm install
-npm run dev
-# Opens on http://localhost:5173 (proxies /api/* to http://127.0.0.1:8787)
-```
-
-To bootstrap the initial kitchen owner (`admin`) when zero admins exist, set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` (>= 12 characters); the account is provisioned cleanly on first login with that email.
+The dashboard owner publishes dishes and prices from the kitchen console. A fresh deployment starts with an empty menu.

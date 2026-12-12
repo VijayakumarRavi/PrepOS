@@ -2,22 +2,25 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth';
 	import { cartSummary } from '$lib/stores/cart';
 	import { theme } from '$lib/stores/theme';
 	import { formatMoney } from '$lib/api';
 	import {
 		ChefHat,
-		ClipboardList,
+		Menu,
+		X,
 		LogOut,
 		Moon,
 		ShoppingBag,
 		Sun,
 		User,
-		UtensilsCrossed
+		CookingPot
 	} from 'lucide-svelte';
 
+	let menuOpen = false;
+	afterNavigate(() => { menuOpen = false; });
 	onMount(() => {
 		theme.init();
 		auth.refresh();
@@ -50,15 +53,20 @@
 	}
 </script>
 
-<div class="min-h-screen flex flex-col bg-canvas text-ink">
+<svelte:head>
+	<title>{currentPath === '/' ? 'PrepOS · Homestyle meals in Bengaluru' : 'PrepOS — Cloud Kitchen'}</title>
+</svelte:head>
+<svelte:window on:keydown={(event) => { if (event.key === 'Escape') menuOpen = false; }} />
+
+<div class:storefront={!isKitchenRole && !currentPath.startsWith('/kitchen')} class="min-h-screen flex flex-col bg-canvas text-ink">
 	<a
 		href="#main-content"
 		class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3.5 focus:py-2 focus:rounded-lg focus:bg-ember focus:text-white focus:text-xs focus:font-semibold"
 	>
 		Skip to main content
 	</a>
-	<header class="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-border">
-		<div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+	<header class="sticky top-0 z-30 bg-canvas border-b border-border">
+		<div class="max-w-7xl mx-auto px-4 sm:px-8 h-[76px] flex items-center justify-between gap-2">
 			{#if isKitchenRole}
 				<!-- Partner / Kitchen Staff Navigation Shell -->
 				<div class="flex items-center gap-6">
@@ -87,48 +95,17 @@
 					</nav>
 				</div>
 			{:else}
-				<!-- Customer Navigation Shell (Zero Kitchen/Partner links or visibility) -->
-				<div class="flex items-center gap-6">
-					<a href="/" class="flex items-center gap-2.5">
-						<span class="w-8 h-8 rounded-lg bg-ember text-white flex items-center justify-center">
-							<UtensilsCrossed size={16} strokeWidth={1.75} />
-						</span>
-						<div class="leading-tight">
-							<span class="font-bold text-base tracking-tight text-ink">PrepOS</span>
-							<span class="hidden sm:inline-block ml-1.5 text-xs font-medium text-ink-muted">Cloud Kitchen</span>
-						</div>
-					</a>
-
-					<nav class="hidden md:flex items-center gap-1">
-						<a
-							href="/"
-							class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors {currentPath === '/'
-								? 'bg-subtle text-ink'
-								: 'text-ink-secondary hover:text-ink hover:bg-subtle/60'}"
-						>
-							Home
-						</a>
-						<a
-							href="/menu"
-							class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors {currentPath.startsWith('/menu')
-								? 'bg-subtle text-ink'
-								: 'text-ink-secondary hover:text-ink hover:bg-subtle/60'}"
-						>
-							Menu
-						</a>
-						{#if $auth.user}
-							<a
-								href="/orders"
-								class="px-3 py-1.5 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 transition-colors {currentPath.startsWith('/orders')
-									? 'bg-subtle text-ink'
-									: 'text-ink-secondary hover:text-ink hover:bg-subtle/60'}"
-							>
-								<ClipboardList size={15} strokeWidth={1.6} />
-								My Orders
-							</a>
-						{/if}
-					</nav>
-				</div>
+				<a class="wordmark" href="/" aria-label="PrepOS home">
+					<CookingPot size={32} strokeWidth={1.8} class="text-ember" />
+					PrepOS
+				</a>
+				<nav class="links hidden lg:flex" aria-label="Main">
+					<a href="/" aria-current={currentPath === '/' ? 'page' : undefined}>Home</a>
+					<a href="/menu" aria-current={currentPath.startsWith('/menu') ? 'page' : undefined}>Menu</a>
+					<a href="/#how">How it works</a>
+					<a href="/#reviews">Reviews</a>
+					{#if $auth.user}<a href="/orders">My orders</a>{/if}
+				</nav>
 			{/if}
 
 			<div class="flex items-center gap-2">
@@ -139,8 +116,8 @@
 					>
 						<ShoppingBag size={15} strokeWidth={1.75} />
 						<span>{$cartSummary.count}</span>
-						<span class="opacity-80">·</span>
-						<span>{formatMoney($cartSummary.subtotalCents)}</span>
+						<span class="hidden sm:inline opacity-80">·</span>
+						<span class="hidden sm:inline">{formatMoney($cartSummary.subtotalCents)}</span>
 					</a>
 				{/if}
 
@@ -149,7 +126,7 @@
 					on:click={() => theme.toggle()}
 					title={$theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
 					aria-label="Toggle color theme"
-					class="p-2 rounded-lg bg-subtle text-ink-secondary hover:text-ink transition-colors"
+					class="p-2 rounded-lg text-ink-secondary hover:text-ink transition-colors"
 				>
 					{#if $theme === 'dark'}
 						<Sun size={16} strokeWidth={1.75} />
@@ -189,35 +166,39 @@
 				{:else if $auth.loaded}
 					<a
 						href="/auth/login"
-						class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-subtle text-sm font-medium text-ink hover:opacity-90 transition-opacity"
+						class="inline-flex items-center gap-2 px-2 py-2 text-sm font-semibold text-ink hover:text-ember transition-colors"
 					>
 						<User size={15} strokeWidth={1.6} />
-						Sign In
+						Sign in
 					</a>
 					<a
 						href="/auth/register"
-						class="hidden sm:inline-flex items-center px-3.5 py-1.5 rounded-lg bg-ember hover:bg-ember-hover text-white text-sm font-semibold transition-colors"
+						class="hidden sm:inline-flex items-center px-4 h-10 rounded-full bg-ember hover:bg-ember-hover text-white text-sm font-semibold transition-colors"
 					>
-						Create Account
+						Create account
 					</a>
+				{/if}
+				{#if !isKitchenRole}
+					<button class="lg:hidden p-2" type="button" aria-label="Navigation" aria-expanded={menuOpen}
+						on:click={() => menuOpen = !menuOpen}>
+						{#if menuOpen}<X size={22}/>{:else}<Menu size={22}/>{/if}
+					</button>
 				{/if}
 			</div>
 		</div>
-
-		<!-- Mobile compact nav -->
-		<div class="md:hidden border-t border-border px-4 py-2 flex items-center gap-2 overflow-x-auto">
-			{#if isKitchenRole}
-				<a href="/kitchen" class="px-2.5 py-1 rounded text-xs font-medium {currentPath.startsWith('/kitchen') ? 'bg-subtle text-ink' : 'text-ink-secondary'}">Operations Console</a>
-				<a href="/profile" class="px-2.5 py-1 rounded text-xs font-medium {currentPath.startsWith('/profile') ? 'bg-subtle text-ink' : 'text-ink-secondary'}">Profile</a>
-			{:else}
-				<a href="/" class="px-2.5 py-1 rounded text-xs font-medium {currentPath === '/' ? 'bg-subtle text-ink' : 'text-ink-secondary'}">Home</a>
-				<a href="/menu" class="px-2.5 py-1 rounded text-xs font-medium {currentPath.startsWith('/menu') ? 'bg-subtle text-ink' : 'text-ink-secondary'}">Menu</a>
+		{#if menuOpen && !isKitchenRole}
+			<nav class="links lg:hidden flex flex-col p-5 border-t border-border" aria-label="Mobile">
+				{#each [['/', 'Home'], ['/menu', 'Menu'], ['/#how', 'How it works'], ['/#reviews', 'Reviews']] as link}
+					<a href={link[0]}>{link[1]}</a>
+				{/each}
 				{#if $auth.user}
-					<a href="/orders" class="px-2.5 py-1 rounded text-xs font-medium {currentPath.startsWith('/orders') ? 'bg-subtle text-ink' : 'text-ink-secondary'}">My Orders</a>
-					<a href="/profile" class="px-2.5 py-1 rounded text-xs font-medium {currentPath.startsWith('/profile') ? 'bg-subtle text-ink' : 'text-ink-secondary'}">Profile</a>
+					<a href="/orders">My orders</a>
+					<a href="/profile">Profile</a>
+				{:else}
+					<a href="/auth/register">Create account</a>
 				{/if}
-			{/if}
-		</div>
+			</nav>
+		{/if}
 	</header>
 
 	<main id="main-content" tabindex="-1" class="flex-1 focus:outline-none">
@@ -227,9 +208,47 @@
 	{#if !isKitchenRole}
 		<footer class="border-t border-border bg-surface/40 py-5 px-4 sm:px-6 text-xs text-ink-muted">
 			<div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-				<span>PrepOS Cloud Kitchen · Fresh small-batch meals cooked to order</span>
-				<span>Direct kitchen delivery &amp; pickup · Zero middleman markups</span>
+				<span>PrepOS · Bengaluru</span>
+				<span>Delivery &amp; pickup</span>
 			</div>
 		</footer>
 	{/if}
 </div>
+
+<style>
+	.storefront {
+		--color-canvas: #fffaf0;
+		--color-surface: #fffdf7;
+		--color-ink: #183e31;
+		--color-ink-secondary: #43564c;
+		--color-ink-muted: #62695f;
+		--color-subtle: #f4efe4;
+		--color-ember: #bf4218;
+		--color-ember-hover: #a33313;
+	}
+	:global(html.dark) .storefront {
+		--color-canvas: #14251f;
+		--color-surface: #1e332a;
+		--color-subtle: #2b4136;
+		--color-ink: #fffaf0;
+		--color-ink-secondary: #e2e4d9;
+		--color-ink-muted: #bdc9bd;
+	}
+	.wordmark {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		font: 600 32px/1 Fraunces, Georgia, serif;
+		letter-spacing: -0.05em;
+	}
+	.links { gap: 32px; font-size: 15px; font-weight: 600; }
+	.links a:hover, .links a[aria-current] { color: var(--color-ember); }
+	:global(html.dark) .links a:hover, :global(html.dark) .links a[aria-current] { color: #ffac7d; }
+	@media (max-width: 1023px) {
+		.links { gap: 20px; }
+		.wordmark { font-size: 24px; gap: 4px; }
+	}
+	@media (max-width: 420px) {
+		.wordmark :global(svg) { display: none; }
+	}
+</style>

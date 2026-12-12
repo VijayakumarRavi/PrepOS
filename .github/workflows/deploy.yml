@@ -15,7 +15,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
   deploy:
+    needs: verify
     name: Provision, Migrate & Deploy PrepOS
     runs-on: ubuntu-latest
     environment: production
@@ -32,6 +35,8 @@ jobs:
       TF_VAR_supabase_project_ref: ${{ secrets.SUPABASE_PROJECT_REF }}
       TF_VAR_supabase_db_password: ${{ secrets.SUPABASE_DB_PASSWORD }}
       TF_VAR_supabase_access_token: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_URL: https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co
       TF_VAR_upstash_email: ${{ secrets.UPSTASH_EMAIL }}
       TF_VAR_upstash_api_key: ${{ secrets.UPSTASH_API_KEY }}
     steps:
@@ -40,28 +45,17 @@ jobs:
       - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version: 1.13.11
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-
-      - uses: Swatinem/rust-cache@v2
+          tofu_wrapper: false
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: sqlx-cli,cargo-binstall
-
-      - name: Install worker-build
-        run: |
-          if ! command -v worker-build >/dev/null 2>&1; then
-            cargo binstall -y worker-build@0.9.0 || cargo install worker-build --version 0.9.0 --locked
-          fi
+          tool: sqlx-cli
 
       - name: Provision Base Infra via OpenTofu (R2 state with lockfile)
         working-directory: infra
@@ -91,82 +85,61 @@ jobs:
             echo "UPSTASH_REST_TOKEN=$UPSTASH_REST_TOKEN"
           } >> "$GITHUB_ENV"
 
-      - name: Apply Supabase Postgres Migrations
+      - name: Install locked dependencies
+        run: |
+          npm ci --prefix api
+          npm ci --prefix frontend
+
+      - name: Migrate PostgreSQL and reconcile Auth
         env:
           DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: sqlx migrate run --source ./migrations
-
-      - name: Install Frontend Dependencies (Wrangler CLI)
-        working-directory: frontend
-        run: npm ci
-
-      - name: Patch prepos-api Wrangler Config & Deploy Rust Worker
+          BOOTSTRAP_ADMIN_EMAIL: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
+          BOOTSTRAP_ADMIN_PASSWORD: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
         run: |
-          jq --arg hd "$HYPERDRIVE_ID" \
-            '.hyperdrive[0].id = $hd | .vars = ((.vars // {}) + { "ENVIRONMENT": "production" })' \
+          sqlx migrate run --source ./migrations
+          node api/provision.ts
+
+      - name: Deploy Hono API Worker
+        env:
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT || '465' }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          KITCHEN_TIME_ZONE: ${{ secrets.KITCHEN_TIME_ZONE || 'Asia/Kolkata' }}
+        run: |
+          umask 077
+          secrets_file="$(mktemp)"
+          trap 'rm -f "$secrets_file" wrangler.deploy.jsonc' EXIT
+          jq --arg hd "$HYPERDRIVE_ID" '.hyperdrive[0].id = $hd | .vars.ENVIRONMENT = "production"' \
             wrangler.jsonc > wrangler.deploy.jsonc
-
-          ./frontend/node_modules/.bin/wrangler deploy --config wrangler.deploy.jsonc
-
-          jq -n \
-            --arg public_app_url "$APP_URL" \
-            --arg public_api_url "$APP_URL" \
-            --arg upstash_url "$UPSTASH_REST_URL" \
-            --arg upstash_token "$UPSTASH_REST_TOKEN" \
-            --arg session_secret "${{ secrets.SESSION_SECRET }}" \
-            --arg tz "${{ secrets.KITCHEN_TIME_ZONE || 'Asia/Kolkata' }}" \
-            --arg smtp_from "${{ secrets.SMTP_FROM }}" \
-            --arg resend_api_key "${{ secrets.RESEND_API_KEY }}" \
-            --arg brevo_api_key "${{ secrets.BREVO_API_KEY }}" \
-            --arg smtp_host "${{ secrets.SMTP_HOST }}" \
-            --arg smtp_port "${{ secrets.SMTP_PORT || '465' }}" \
-            --arg smtp_user "${{ secrets.SMTP_USERNAME }}" \
-            --arg smtp_pass "${{ secrets.SMTP_PASSWORD }}" \
-            --arg bootstrap_email "${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}" \
-            --arg bootstrap_pass "${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}" \
-            --arg bootstrap_name "${{ secrets.BOOTSTRAP_ADMIN_NAME }}" \
-            --arg google_id "${{ secrets.GOOGLE_CLIENT_ID }}" \
-            --arg google_secret "${{ secrets.GOOGLE_CLIENT_SECRET }}" \
-            --arg oidc_name "${{ secrets.OIDC_PROVIDER_NAME }}" \
-            --arg oidc_issuer "${{ secrets.OIDC_ISSUER_URL }}" \
-            --arg oidc_id "${{ secrets.OIDC_CLIENT_ID }}" \
-            --arg oidc_secret "${{ secrets.OIDC_CLIENT_SECRET }}" \
-            '{
-              PUBLIC_APP_URL: $public_app_url,
-              PUBLIC_API_URL: $public_api_url,
-              COOKIE_SECURE: "true",
-              UPSTASH_REDIS_REST_URL: $upstash_url,
-              UPSTASH_REDIS_REST_TOKEN: $upstash_token,
-              SESSION_SECRET: $session_secret,
-              KITCHEN_TIME_ZONE: $tz,
-              SMTP_FROM: $smtp_from,
-              RESEND_API_KEY: $resend_api_key,
-              BREVO_API_KEY: $brevo_api_key,
-              SMTP_HOST: $smtp_host,
-              SMTP_PORT: $smtp_port,
-              SMTP_USERNAME: $smtp_user,
-              SMTP_PASSWORD: $smtp_pass,
-              BOOTSTRAP_ADMIN_EMAIL: $bootstrap_email,
-              BOOTSTRAP_ADMIN_PASSWORD: $bootstrap_pass,
-              BOOTSTRAP_ADMIN_NAME: $bootstrap_name,
-              GOOGLE_CLIENT_ID: $google_id,
-              GOOGLE_CLIENT_SECRET: $google_secret,
-              OIDC_PROVIDER_NAME: $oidc_name,
-              OIDC_ISSUER_URL: $oidc_issuer,
-              OIDC_CLIENT_ID: $oidc_id,
-              OIDC_CLIENT_SECRET: $oidc_secret
-            } | with_entries(select(.value != ""))' > /tmp/prepos-api-secrets.json
-
-          ./frontend/node_modules/.bin/wrangler secret bulk /tmp/prepos-api-secrets.json --config wrangler.deploy.jsonc
-          rm -f /tmp/prepos-api-secrets.json wrangler.deploy.jsonc
+          jq -n 'env | {SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SMTP_FROM, SMTP_HOST, SMTP_PORT,
+            SMTP_USERNAME, SMTP_PASSWORD, RESEND_API_KEY, BREVO_API_KEY, KITCHEN_TIME_ZONE,
+            PUBLIC_APP_URL: .APP_URL, PUBLIC_API_URL: .APP_URL} | with_entries(select(.value != ""))' > "$secrets_file"
+          ./frontend/node_modules/.bin/wrangler deploy --config wrangler.deploy.jsonc --secrets-file "$secrets_file"
 
       - name: Build & Deploy SvelteKit Storefront Worker
         working-directory: frontend
+        env:
+          SUPABASE_OAUTH_PROVIDERS: ${{ secrets.SUPABASE_OAUTH_PROVIDERS }}
         run: |
           npm run cf:types
           npm run check
           npm run build
-          npx wrangler deploy
+          umask 077
+          secrets_file="$(mktemp)"
+          trap 'rm -f "$secrets_file"' EXIT
+          jq -n 'env | {SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_OAUTH_PROVIDERS,
+            PUBLIC_APP_URL: .APP_URL, UPSTASH_REDIS_REST_URL: .UPSTASH_REST_URL,
+            UPSTASH_REDIS_REST_TOKEN: .UPSTASH_REST_TOKEN}' > "$secrets_file"
+          npx wrangler deploy --secrets-file "$secrets_file"
 
       - name: Reconcile Full OpenTofu State & Bind Custom Domain
         working-directory: infra
@@ -176,3 +149,9 @@ jobs:
           else
             tofu apply -auto-approve -var="manage_worker_domain=false"
           fi
+
+      - name: Verify HTTPS, database connectivity and storefront
+        run: |
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 10 "$APP_URL/api/v1/health" | jq -e '.database == true'
+          curl -fsS "$APP_URL/api/v1/menu" | jq -e '.items | type == "array"'
+          curl -fsS "$APP_URL/" | grep -qi 'PrepOS'

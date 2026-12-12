@@ -1,9 +1,11 @@
 {
   "$schema": "frontend/node_modules/wrangler/config-schema.json",
   "name": "prepos-api",
-  "main": "build/worker/shim.mjs",
+  "main": "api/index.ts",
   "compatibility_date": "2026-12-11",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": false,
   "preview_urls": false,
   "placement": {
@@ -11,9 +13,6 @@
   },
   "cache": {
     "enabled": true
-  },
-  "build": {
-    "command": "worker-build --release"
   },
   "r2_buckets": [
     {
@@ -25,7 +24,7 @@
     {
       "binding": "DB",
       "id": "REPLACE_IN_CI_WITH_HYPERDRIVE_ID",
-      "localConnectionString": "postgres://prepos:prepos_dev_secret@127.0.0.1:5432/prepos"
+      "localConnectionString": "postgres://postgres:postgres@127.0.0.1:54322/postgres"
     }
   ],
   "observability": {
@@ -42,5 +41,10 @@
       "head_sampling_rate": 0.05,
       "persist": true
     }
+  },
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
   }
 }

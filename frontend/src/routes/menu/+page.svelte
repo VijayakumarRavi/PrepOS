@@ -79,6 +79,9 @@
 	onMount(async () => {
 		try {
 			await loadMenu();
+			const dishId = new URL(window.location.href).searchParams.get('dish');
+			const dish = items.find((item) => item.id === dishId);
+			if (dish) openDetailsModal(dish);
 		} catch (e) {
 			errorMsg = e instanceof ApiError ? e.message : 'Could not load kitchen menu.';
 		} finally {
@@ -292,27 +295,26 @@
 	<section class="bg-surface rounded-2xl p-5 sm:p-6 mb-6 border border-border">
 		<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
 			<div>
-				<div class="flex items-center gap-3 flex-wrap">
-					{#if kitchen?.is_accepting_orders !== false}
-						<span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-basil-soft text-basil text-xs font-medium">
-							<span class="live-dot"></span>
-							Kitchen Live
-						</span>
-					{:else}
-						<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-danger-soft text-danger text-xs font-medium">
-							Orders Temporarily Paused
-						</span>
-					{/if}
-					<span class="inline-flex items-center gap-1 text-xs text-ink-secondary tabular-nums">
-						<Clock size={14} strokeWidth={1.5} />
-						Prep {kitchen?.default_prep_minutes ?? 20} min
-					</span>
-				</div>
+				{#if kitchen && items.some((item) => item.is_available)}
+					<div class="flex items-center gap-3 flex-wrap">
+						{#if kitchen.is_accepting_orders}
+							<span class="inline-flex items-center gap-2 text-basil text-sm font-medium">
+								Kitchen open
+							</span>
+							<span class="inline-flex items-center gap-1 text-sm text-ink-secondary tabular-nums">
+								<Clock size={16} strokeWidth={1.5} />
+								Prep {kitchen.default_prep_minutes} min
+							</span>
+						{:else}
+							<span class="text-danger text-sm font-medium">Orders temporarily paused</span>
+						{/if}
+					</div>
+				{/if}
 				<h1 class="mt-2.5 text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
 					{kitchen?.name ?? 'PrepOS Cloud Kitchen'}
 				</h1>
 				<p class="mt-1 text-sm text-ink-secondary">
-					Fresh bowls, tandoor wraps, and slow-dum biryani cooked to order.
+					Choose delivery or pick up your order at our Bengaluru kitchen.
 				</p>
 			</div>
 
@@ -423,7 +425,9 @@
 		<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 			<!-- Menu Grid -->
 			<div class="lg:col-span-8">
-				{#if filteredItems.length === 0}
+				{#if !items.length}
+					<p class="text-ink-secondary py-8">There are no dishes available right now. Check back soon.</p>
+				{:else if filteredItems.length === 0}
 					<div class="bg-surface border border-border rounded-xl p-10 text-center">
 						<p class="text-base font-medium text-ink">No dishes match your filters</p>
 						<p class="mt-1 text-sm text-ink-secondary">Try clearing the search query or dietary filters.</p>

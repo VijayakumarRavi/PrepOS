@@ -1,5 +1,5 @@
 # Declarative Supabase CLI configuration.
-# Set project_id locally or pass --project-ref via GitHub Secrets in CI.
+project_id = "prepos"
 [api]
 enabled = true
 schemas = ["public", "extensions"]
@@ -15,3 +15,25 @@ enabled = true
 pool_mode = "session"
 default_pool_size = 15
 max_client_conn = 60
+
+[auth]
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173/api/v1/auth/callback"]
+minimum_password_length = 8
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_confirmations = true
+require_current_password = true
+
+[auth.email.template.confirmation]
+subject = "Confirm your PrepOS email"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Reset your PrepOS password"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true

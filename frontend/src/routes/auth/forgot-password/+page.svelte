@@ -1,19 +1,23 @@
 <script lang="ts">
-	import { apiFetch } from '$lib/api';
+	import { apiFetch, ApiError } from '$lib/api';
 	import { CheckCircle2, Mail } from 'lucide-svelte';
 
 	let email = '';
 	let sent = false;
+	let errorMsg = '';
 	let loading = false;
 
 	async function submit() {
 		loading = true;
+		errorMsg = '';
 		try {
 			await apiFetch('/api/v1/auth/forgot-password', {
 				method: 'POST',
 				body: JSON.stringify({ email })
 			});
 			sent = true;
+		} catch (e) {
+			errorMsg = e instanceof ApiError ? e.message : 'Could not send a reset link.';
 		} finally {
 			loading = false;
 		}
@@ -37,13 +41,14 @@
 			<p class="mt-1.5 text-sm text-ink-secondary">
 				Enter your verified email address and we will send a single-use reset link.
 			</p>
+			{#if errorMsg}<p role="alert" class="mt-4 text-sm text-danger">{errorMsg}</p>{/if}
 			<form on:submit|preventDefault={submit} class="mt-6 space-y-4">
 				<div>
 					<label for="fp-email" class="block text-sm font-medium text-ink mb-1">Email address</label>
 					<div class="relative">
 						<Mail size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
 						<input
-							id="fp-email"
+							id="fp-email" name="fp-email" autocomplete="username" spellcheck="false"
 							type="email"
 							required
 							bind:value={email}

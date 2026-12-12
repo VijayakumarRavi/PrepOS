@@ -1,22 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<meta name="color-scheme" content="dark light" />
-		<meta name="theme-color" content="#121214" />
-		<title>PrepOS — Cloud Kitchen</title>
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-		<link
-			rel="stylesheet"
-			href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-		/>
+		<meta name="color-scheme" content="light dark" />
+		<meta name="theme-color" content="#fafafa" />
 		<script>
 			(function () {
 				try {
 					var saved = localStorage.getItem('prepos_theme');
-					var theme = saved === 'light' ? 'light' : 'dark';
+					var theme = saved === 'dark' ? 'dark' : 'light';
 					var root = document.documentElement;
 					root.classList.toggle('dark', theme === 'dark');
 					root.style.colorScheme = theme;

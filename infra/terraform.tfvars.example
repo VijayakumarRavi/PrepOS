@@ -1,0 +1,10 @@
+# Non-sensitive defaults only. Supply all account IDs, emails, project refs,
+# domains, and API credentials via TF_VAR_* environment variables or GitHub Secrets.
+app_subdomain          = "prepos"
+web_worker_name        = "prepos-cloud-kitchen"
+manage_worker_domain   = false
+r2_bucket_name         = "prepos-media"
+r2_location            = "apac"
+hyperdrive_name        = "prepos-supabase"
+upstash_database_name  = "PrepOS"
+upstash_primary_region = "ap-south-1"

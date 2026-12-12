@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark light" />
+		<meta name="theme-color" content="#121214" />
+		<title>PrepOS — Cloud Kitchen</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+		/>
+		<script>
+			(function () {
+				try {
+					var saved = localStorage.getItem('prepos_theme');
+					var theme = saved === 'light' ? 'light' : 'dark';
+					var root = document.documentElement;
+					root.classList.toggle('dark', theme === 'dark');
+					root.style.colorScheme = theme;
+					var meta = document.querySelector('meta[name="theme-color"]');
+					if (meta) meta.setAttribute('content', theme === 'dark' ? '#121214' : '#fafafa');
+				} catch (e) {}
+			})();
+		</script>
+		%sveltekit.head%
+	</head>
+	<body class="bg-canvas text-ink antialiased selection:bg-ember-soft selection:text-ink">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

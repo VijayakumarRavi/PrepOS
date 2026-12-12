@@ -1,0 +1,17 @@
+# Declarative Supabase CLI configuration.
+# Set project_id locally or pass --project-ref via GitHub Secrets in CI.
+[api]
+enabled = true
+schemas = ["public", "extensions"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+major_version = 17
+port = 54322
+
+[db.pooler]
+enabled = true
+pool_mode = "session"
+default_pool_size = 15
+max_client_conn = 60

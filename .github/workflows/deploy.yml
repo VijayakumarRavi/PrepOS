@@ -1,0 +1,170 @@
+name: Deploy Production (OpenTofu + Supabase + Workers)
+
+on:
+  push:
+    branches: [master, main]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepos-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Provision, Migrate & Deploy PrepOS
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TF_VAR_cloudflare_zone_id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+      TF_VAR_cloudflare_workers_subdomain: ${{ secrets.CLOUDFLARE_WORKERS_SUBDOMAIN }}
+      TF_VAR_domain_name: ${{ secrets.DOMAIN_NAME }}
+      TF_VAR_supabase_project_ref: ${{ secrets.SUPABASE_PROJECT_REF }}
+      TF_VAR_supabase_db_password: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      TF_VAR_supabase_access_token: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      TF_VAR_upstash_email: ${{ secrets.UPSTASH_EMAIL }}
+      TF_VAR_upstash_api_key: ${{ secrets.UPSTASH_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.13.11
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: sqlx-cli,cargo-binstall
+
+      - name: Install worker-build
+        run: |
+          if ! command -v worker-build >/dev/null 2>&1; then
+            cargo binstall -y worker-build@0.9.0 || cargo install worker-build --version 0.9.0 --locked
+          fi
+
+      - name: Provision Base Infra via OpenTofu (R2 state with lockfile)
+        working-directory: infra
+        run: |
+          tofu init \
+            -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com\"}"
+          tofu apply -auto-approve -var="manage_worker_domain=false"
+
+          HYPERDRIVE_ID="$(tofu output -raw hyperdrive_id)"
+          APP_URL="$(tofu output -raw app_url)"
+          UPSTASH_REST_URL="$(tofu output -raw upstash_rest_url)"
+          UPSTASH_REST_TOKEN="$(tofu output -raw upstash_rest_token)"
+
+          echo "::add-mask::$HYPERDRIVE_ID"
+          echo "::add-mask::$APP_URL"
+          echo "::add-mask::$UPSTASH_REST_URL"
+          echo "::add-mask::$UPSTASH_REST_TOKEN"
+
+          {
+            echo "HYPERDRIVE_ID=$HYPERDRIVE_ID"
+            echo "APP_URL=$APP_URL"
+            echo "UPSTASH_REST_URL=$UPSTASH_REST_URL"
+            echo "UPSTASH_REST_TOKEN=$UPSTASH_REST_TOKEN"
+          } >> "$GITHUB_ENV"
+
+      - name: Apply Supabase Postgres Migrations
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: sqlx migrate run --source ./migrations
+
+      - name: Install Frontend Dependencies (Wrangler CLI)
+        working-directory: frontend
+        run: npm ci
+
+      - name: Patch prepos-api Wrangler Config & Deploy Rust Worker
+        run: |
+          jq --arg hd "$HYPERDRIVE_ID" \
+            '.hyperdrive[0].id = $hd | .vars = ((.vars // {}) + { "ENVIRONMENT": "production" })' \
+            wrangler.jsonc > wrangler.deploy.jsonc
+
+          ./frontend/node_modules/.bin/wrangler deploy --config wrangler.deploy.jsonc
+
+          jq -n \
+            --arg public_app_url "$APP_URL" \
+            --arg public_api_url "$APP_URL" \
+            --arg upstash_url "$UPSTASH_REST_URL" \
+            --arg upstash_token "$UPSTASH_REST_TOKEN" \
+            --arg session_secret "${{ secrets.SESSION_SECRET }}" \
+            --arg tz "${{ secrets.KITCHEN_TIME_ZONE || 'Asia/Kolkata' }}" \
+            --arg smtp_from "${{ secrets.SMTP_FROM }}" \
+            --arg resend_api_key "${{ secrets.RESEND_API_KEY }}" \
+            --arg brevo_api_key "${{ secrets.BREVO_API_KEY }}" \
+            --arg smtp_host "${{ secrets.SMTP_HOST }}" \
+            --arg smtp_port "${{ secrets.SMTP_PORT || '465' }}" \
+            --arg smtp_user "${{ secrets.SMTP_USERNAME }}" \
+            --arg smtp_pass "${{ secrets.SMTP_PASSWORD }}" \
+            --arg bootstrap_email "${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}" \
+            --arg bootstrap_pass "${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}" \
+            --arg bootstrap_name "${{ secrets.BOOTSTRAP_ADMIN_NAME }}" \
+            --arg google_id "${{ secrets.GOOGLE_CLIENT_ID }}" \
+            --arg google_secret "${{ secrets.GOOGLE_CLIENT_SECRET }}" \
+            --arg oidc_name "${{ secrets.OIDC_PROVIDER_NAME }}" \
+            --arg oidc_issuer "${{ secrets.OIDC_ISSUER_URL }}" \
+            --arg oidc_id "${{ secrets.OIDC_CLIENT_ID }}" \
+            --arg oidc_secret "${{ secrets.OIDC_CLIENT_SECRET }}" \
+            '{
+              PUBLIC_APP_URL: $public_app_url,
+              PUBLIC_API_URL: $public_api_url,
+              COOKIE_SECURE: "true",
+              UPSTASH_REDIS_REST_URL: $upstash_url,
+              UPSTASH_REDIS_REST_TOKEN: $upstash_token,
+              SESSION_SECRET: $session_secret,
+              KITCHEN_TIME_ZONE: $tz,
+              SMTP_FROM: $smtp_from,
+              RESEND_API_KEY: $resend_api_key,
+              BREVO_API_KEY: $brevo_api_key,
+              SMTP_HOST: $smtp_host,
+              SMTP_PORT: $smtp_port,
+              SMTP_USERNAME: $smtp_user,
+              SMTP_PASSWORD: $smtp_pass,
+              BOOTSTRAP_ADMIN_EMAIL: $bootstrap_email,
+              BOOTSTRAP_ADMIN_PASSWORD: $bootstrap_pass,
+              BOOTSTRAP_ADMIN_NAME: $bootstrap_name,
+              GOOGLE_CLIENT_ID: $google_id,
+              GOOGLE_CLIENT_SECRET: $google_secret,
+              OIDC_PROVIDER_NAME: $oidc_name,
+              OIDC_ISSUER_URL: $oidc_issuer,
+              OIDC_CLIENT_ID: $oidc_id,
+              OIDC_CLIENT_SECRET: $oidc_secret
+            } | with_entries(select(.value != ""))' > /tmp/prepos-api-secrets.json
+
+          ./frontend/node_modules/.bin/wrangler secret bulk /tmp/prepos-api-secrets.json --config wrangler.deploy.jsonc
+          rm -f /tmp/prepos-api-secrets.json wrangler.deploy.jsonc
+
+      - name: Build & Deploy SvelteKit Storefront Worker
+        working-directory: frontend
+        run: |
+          npm run cf:types
+          npm run check
+          npm run build
+          npx wrangler deploy
+
+      - name: Bind Custom Domain via OpenTofu (when domain secrets are set)
+        if: secrets.DOMAIN_NAME != '' && secrets.CLOUDFLARE_ZONE_ID != ''
+        working-directory: infra
+        run: tofu apply -auto-approve -var="manage_worker_domain=true"

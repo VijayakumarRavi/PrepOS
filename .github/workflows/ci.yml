@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Rust Fmt, Unit Tests & Wasm Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Run unit & domain tests
+        run: cargo test -- --test-threads=1
+      - name: Run strict Wasm32 Clippy
+        run: cargo clippy --target wasm32-unknown-unknown --lib -- -D warnings
+
+  frontend:
+    name: SvelteKit Check, Build & Wrangler Dry Run
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify Wrangler types, svelte-check & build
+        run: |
+          npm run cf:types
+          npm run check
+          npm run build
+      - name: Wrangler deploy dry-run
+        run: npm run cf:dry-run
+
+  iac:
+    name: OpenTofu Format & Validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.13.11
+      - name: Check HCL formatting
+        run: tofu fmt -check -recursive
+      - name: Validate providers & resources
+        run: |
+          tofu init -backend=false
+          tofu validate

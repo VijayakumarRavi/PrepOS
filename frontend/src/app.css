@@ -1,0 +1,204 @@
+@import 'leaflet/dist/leaflet.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+	color-scheme: light;
+	--color-canvas: #fafafa;
+	--color-surface: #ffffff;
+	--color-subtle: #f4f4f5;
+	--color-border: rgba(24, 24, 27, 0.09);
+	--color-ink: #18181b;
+	--color-ink-secondary: #52525b;
+	--color-ink-muted: #71717a;
+	--color-ember: #d44d00;
+	--color-ember-hover: #b84200;
+	--color-ember-soft: #fff2e8;
+	--color-basil: #16a34a;
+	--color-basil-soft: #ecfdf3;
+	--color-basil-border: rgba(22, 163, 74, 0.24);
+	--color-warn: #b45309;
+	--color-warn-soft: #fffbeb;
+	--color-warn-border: rgba(180, 83, 9, 0.24);
+	--color-danger: #dc2626;
+	--color-danger-soft: #fef2f2;
+	--color-danger-border: rgba(220, 38, 38, 0.22);
+	accent-color: var(--color-ember);
+	scrollbar-color: #c4c4cc #fafafa;
+}
+
+html.dark {
+	color-scheme: dark;
+	--color-canvas: #121214;
+	--color-surface: #19191c;
+	--color-subtle: #242428;
+	--color-border: rgba(255, 255, 255, 0.085);
+	--color-ink: #ededf0;
+	--color-ink-secondary: #a1a1aa;
+	--color-ink-muted: #8b8b94;
+	--color-ember: #ea580c;
+	--color-ember-hover: #c2410c;
+	--color-ember-soft: rgba(234, 88, 12, 0.14);
+	--color-basil: #4cc38a;
+	--color-basil-soft: rgba(76, 195, 138, 0.12);
+	--color-basil-border: rgba(76, 195, 138, 0.24);
+	--color-warn: #eab308;
+	--color-warn-soft: rgba(234, 179, 8, 0.12);
+	--color-warn-border: rgba(234, 179, 8, 0.24);
+	--color-danger: #e5484d;
+	--color-danger-soft: rgba(229, 72, 77, 0.12);
+	--color-danger-border: rgba(229, 72, 77, 0.24);
+	scrollbar-color: #36363c #121214;
+}
+
+@layer base {
+	body {
+		background-color: var(--color-canvas);
+		color: var(--color-ink);
+		font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+		transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+			color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	:where(a:any-link, button, input, select, textarea, summary):focus-visible {
+		outline: 2px solid var(--color-ember);
+		outline-offset: 2px;
+	}
+}
+
+/* Native <dialog> modal scroll containment & backdrop (Modern Web Guidance) */
+dialog:modal {
+	overscroll-behavior: contain;
+	color: var(--color-ink);
+	background: transparent;
+	border: 0;
+	padding: 0;
+	margin: auto;
+}
+
+dialog::backdrop {
+	background-color: rgba(9, 9, 11, 0.72);
+	backdrop-filter: blur(4px);
+	overflow: hidden;
+	overscroll-behavior: contain;
+}
+
+@media (forced-colors: active) {
+	dialog:modal {
+		border: 2px solid CanvasText;
+	}
+}
+
+/* OpenStreetMap Leaflet tile theming & dark-mode integration */
+html.dark .osm-tile-layer {
+	filter: invert(95%) hue-rotate(180deg) brightness(92%) contrast(94%) saturate(85%);
+}
+
+html.dark .leaflet-control-zoom a {
+	background-color: var(--color-surface);
+	color: var(--color-ink);
+	border-color: var(--color-border);
+}
+
+html.dark .leaflet-control-zoom a:hover {
+	background-color: var(--color-subtle);
+}
+
+.tabular-nums {
+	font-variant-numeric: tabular-nums;
+}
+
+.kitchen-ticket {
+	background-color: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: 12px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+	transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+		background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.dark .kitchen-ticket {
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.kitchen-ticket:hover {
+	border-color: rgba(24, 24, 27, 0.18);
+}
+
+html.dark .kitchen-ticket:hover {
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+@keyframes status-pulse {
+	0%,
+	100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+	50% {
+		opacity: 0.45;
+		transform: scale(1.2);
+	}
+}
+
+.live-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 9999px;
+	background-color: var(--color-basil);
+	animation: status-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.live-dot-ember {
+	width: 8px;
+	height: 8px;
+	border-radius: 9999px;
+	background-color: var(--color-ember);
+	animation: status-pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.live-dot,
+	.live-dot-ember {
+		animation: none;
+	}
+}
+
+.veg-mark {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 14px;
+	height: 14px;
+	border: 1.5px solid var(--color-basil);
+	border-radius: 3px;
+	flex-shrink: 0;
+}
+.veg-mark::after {
+	content: '';
+	width: 6px;
+	height: 6px;
+	border-radius: 9999px;
+	background-color: var(--color-basil);
+}
+
+.nonveg-mark {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 14px;
+	height: 14px;
+	border: 1.5px solid var(--color-danger);
+	border-radius: 3px;
+	flex-shrink: 0;
+}
+.nonveg-mark::after {
+	content: '';
+	width: 0;
+	height: 0;
+	border-left: 3.5px solid transparent;
+	border-right: 3.5px solid transparent;
+	border-bottom: 6px solid var(--color-danger);
+}

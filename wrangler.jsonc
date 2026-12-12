@@ -1,0 +1,43 @@
+{
+  "$schema": "frontend/node_modules/wrangler/config-schema.json",
+  "name": "prepos-api",
+  "main": "build/worker/shim.mjs",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "placement": {
+    "mode": "smart"
+  },
+  "build": {
+    "command": "worker-build --release"
+  },
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "prepos-media"
+    }
+  ],
+  "hyperdrive": [
+    {
+      "binding": "DB",
+      "id": "REPLACE_IN_CI_WITH_HYPERDRIVE_ID",
+      "localConnectionString": "postgres://prepos:prepos_dev_secret@127.0.0.1:5432/prepos"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": false,
+      "persist": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05,
+      "persist": true
+    }
+  }
+}

@@ -165,6 +165,10 @@ jobs:
           npx wrangler deploy
 
       - name: Bind Custom Domain via OpenTofu (when domain secrets are set)
-        if: secrets.DOMAIN_NAME != '' && secrets.CLOUDFLARE_ZONE_ID != ''
         working-directory: infra
-        run: tofu apply -auto-approve -var="manage_worker_domain=true"
+        run: |
+          if [[ -n "${TF_VAR_domain_name:-}" && -n "${TF_VAR_cloudflare_zone_id:-}" ]]; then
+            tofu apply -auto-approve -var="manage_worker_domain=true"
+          else
+            echo "Skipping custom domain bind (DOMAIN_NAME / CLOUDFLARE_ZONE_ID not set)."
+          fi

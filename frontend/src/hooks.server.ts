@@ -13,16 +13,6 @@ const STOREFRONT_CSP = [
 	"frame-ancestors 'none'"
 ].join('; ');
 
-const PUBLIC_CACHEABLE_API_GET = /^\/api\/v1\/(?:menu|reviews|media\/.+)$/;
-const MENU_CACHE_INVALIDATING_MUTATION =
-	/^\/api\/v1\/(?:admin\/menu|admin\/categories|kitchen\/settings|inventory|orders|kitchen\/orders)/;
-const REVIEWS_CACHE_INVALIDATING_MUTATION = /^\/api\/v1\/(?:reviews|admin\/reviews)/;
-
-function getEdgeCache(): Cache | null {
-	const maybeCaches = globalThis as unknown as { caches?: { default?: Cache } };
-	return maybeCaches.caches?.default ?? null;
-}
-
 function withSecurityHeaders(response: Response, url: URL, isHtmlDocument: boolean): Response {
 	const headers = new Headers(response.headers);
 	headers.set('X-Content-Type-Options', 'nosniff');
@@ -35,9 +25,11 @@ function withSecurityHeaders(response: Response, url: URL, isHtmlDocument: boole
 	}
 	if (isHtmlDocument) {
 		headers.set('Content-Security-Policy', STOREFRONT_CSP);
-		if (!headers.has('Cache-Control')) {
-			headers.set('Cache-Control', 'private, no-store');
-		}
+	}
+	// When Workers Cache is enabled at the runtime layer, omit-free Cache-Control ensures
+	// responses without explicit public caching directives are never heuristically cached.
+	if (!headers.has('Cache-Control')) {
+		headers.set('Cache-Control', 'private, no-store');
 	}
 	return new Response(response.body, {
 		status: response.status,
@@ -46,57 +38,12 @@ function withSecurityHeaders(response: Response, url: URL, isHtmlDocument: boole
 	});
 }
 
-function purgePublicEdgeCaches(
-	cache: Cache | null,
-	waitUntil: ((p: Promise<unknown>) => void) | undefined,
-	url: URL
-) {
-	if (!cache || !waitUntil) return;
-	const purge = (path: string) => {
-		const target = `${url.origin}${path}`;
-		waitUntil(cache.delete(new Request(target, { method: 'GET' })));
-	};
-	if (MENU_CACHE_INVALIDATING_MUTATION.test(url.pathname)) {
-		purge('/api/v1/menu');
-	}
-	if (REVIEWS_CACHE_INVALIDATING_MUTATION.test(url.pathname)) {
-		purge('/api/v1/reviews');
-	}
-}
-
 export const handle: Handle = async ({ event, resolve }) => {
 	const { url, request } = event;
-	const waitUntil = event.platform?.ctx?.waitUntil
-		? (p: Promise<unknown>) => event.platform?.ctx?.waitUntil(p)
-		: undefined;
 
 	// Route /api/* over the zero-cost Worker Service Binding (`env.API` -> `prepos-api`),
 	// falling back to local `wrangler dev` only on localhost during local Vite development.
 	if (url.pathname.startsWith('/api/')) {
-		const edgeCache = getEdgeCache();
-		const isCacheablePublicGet =
-			request.method === 'GET' && PUBLIC_CACHEABLE_API_GET.test(url.pathname);
-		const cacheKey = isCacheablePublicGet
-			? new Request(url.toString(), { method: 'GET' })
-			: null;
-
-		if (edgeCache && cacheKey) {
-			const cached = await edgeCache.match(cacheKey);
-			if (cached) {
-				const hitHeaders = new Headers(cached.headers);
-				hitHeaders.set('X-Edge-Cache', 'HIT');
-				return withSecurityHeaders(
-					new Response(cached.body, {
-						status: cached.status,
-						statusText: cached.statusText,
-						headers: hitHeaders
-					}),
-					url,
-					false
-				);
-			}
-		}
-
 		const headers = new Headers(request.headers);
 		headers.delete('host');
 		headers.delete('connection');
@@ -154,21 +101,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 				const targetUrl = `${localOrigin.replace(/\/$/, '')}${url.pathname}${url.search}`;
 				response = await fetch(targetUrl, init);
-			}
-
-			if (
-				edgeCache &&
-				cacheKey &&
-				response.status === 200 &&
-				!response.headers.has('Set-Cookie') &&
-				waitUntil
-			) {
-				const toCache = response.clone();
-				waitUntil(edgeCache.put(cacheKey, toCache));
-			}
-
-			if (request.method !== 'GET' && request.method !== 'HEAD' && response.ok) {
-				purgePublicEdgeCaches(edgeCache, waitUntil, url);
 			}
 
 			return withSecurityHeaders(response, url, false);

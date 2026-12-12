@@ -6,6 +6,12 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "preview_urls": false,
+  "placement": {
+    "mode": "smart"
+  },
+  "cache": {
+    "enabled": true
+  },
   "assets": {
     "directory": ".svelte-kit/cloudflare",
     "binding": "ASSETS",

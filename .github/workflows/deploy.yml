@@ -35,7 +35,7 @@ jobs:
       TF_VAR_upstash_email: ${{ secrets.UPSTASH_EMAIL }}
       TF_VAR_upstash_api_key: ${{ secrets.UPSTASH_API_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: opentofu/setup-opentofu@v1
         with:

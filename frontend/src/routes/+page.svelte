@@ -115,7 +115,6 @@
 </script>
 
 <svelte:head>
-	<title>PrepOS · Homestyle meals in Bengaluru</title>
 	<meta name="description" content="Order freshly cooked meals from PrepOS in Bengaluru. Choose your dishes, pick delivery or pickup and follow your order from the kitchen." />
 </svelte:head>
 

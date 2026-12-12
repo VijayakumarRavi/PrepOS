@@ -2,7 +2,7 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth';
 	import { cartSummary } from '$lib/stores/cart';
 	import { theme } from '$lib/stores/theme';
@@ -20,6 +20,7 @@
 	} from 'lucide-svelte';
 
 	let menuOpen = false;
+	afterNavigate(() => { menuOpen = false; });
 	onMount(() => {
 		theme.init();
 		auth.refresh();
@@ -51,6 +52,11 @@
 		goto(wasPartner ? '/kitchen/login' : '/');
 	}
 </script>
+
+<svelte:head>
+	<title>{currentPath === '/' ? 'PrepOS · Homestyle meals in Bengaluru' : 'PrepOS — Cloud Kitchen'}</title>
+</svelte:head>
+<svelte:window on:keydown={(event) => { if (event.key === 'Escape') menuOpen = false; }} />
 
 <div class:storefront={!isKitchenRole && !currentPath.startsWith('/kitchen')} class="min-h-screen flex flex-col bg-canvas text-ink">
 	<a
@@ -183,13 +189,13 @@
 		{#if menuOpen && !isKitchenRole}
 			<nav class="links lg:hidden flex flex-col p-5 border-t border-border" aria-label="Mobile">
 				{#each [['/', 'Home'], ['/menu', 'Menu'], ['/#how', 'How it works'], ['/#reviews', 'Reviews']] as link}
-					<a href={link[0]} on:click={() => menuOpen = false}>{link[1]}</a>
+					<a href={link[0]}>{link[1]}</a>
 				{/each}
 				{#if $auth.user}
-					<a href="/orders" on:click={() => menuOpen = false}>My orders</a>
-					<a href="/profile" on:click={() => menuOpen = false}>Profile</a>
+					<a href="/orders">My orders</a>
+					<a href="/profile">Profile</a>
 				{:else}
-					<a href="/auth/register" on:click={() => menuOpen = false}>Create account</a>
+					<a href="/auth/register">Create account</a>
 				{/if}
 			</nav>
 		{/if}

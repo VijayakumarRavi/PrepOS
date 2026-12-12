@@ -103,7 +103,14 @@ variable "upstash_primary_region" {
 }
 
 variable "supabase_access_token" {
-  description = "Scoped Supabase Personal Access Token for Management API"
+  description = "Optional Supabase Personal Access Token (only needed if manage_supabase_settings = true)"
   type        = string
+  default     = ""
   sensitive   = true
+}
+
+variable "manage_supabase_settings" {
+  description = "Manage project auth/api/SSL settings via Supabase Management API (requires Pro+ or unrestricted PAT)"
+  type        = bool
+  default     = false
 }

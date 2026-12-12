@@ -1,4 +1,5 @@
 resource "supabase_settings" "prepos" {
+  count           = var.manage_supabase_settings && var.supabase_access_token != "" ? 1 : 0
   project_ref     = var.supabase_project_ref
   ssl_enforcement = true
 

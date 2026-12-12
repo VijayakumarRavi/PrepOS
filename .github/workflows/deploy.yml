@@ -68,7 +68,11 @@ jobs:
         run: |
           tofu init \
             -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com\"}"
-          tofu apply -auto-approve -var="manage_worker_domain=false"
+          tofu apply -auto-approve \
+            -target=upstash_redis_database.prepos \
+            -target=cloudflare_r2_bucket.media \
+            -target=cloudflare_r2_bucket_cors.media \
+            -target=cloudflare_hyperdrive_config.supabase
 
           HYPERDRIVE_ID="$(tofu output -raw hyperdrive_id)"
           APP_URL="$(tofu output -raw app_url)"
@@ -164,11 +168,11 @@ jobs:
           npm run build
           npx wrangler deploy
 
-      - name: Bind Custom Domain via OpenTofu (when domain secrets are set)
+      - name: Reconcile Full OpenTofu State & Bind Custom Domain
         working-directory: infra
         run: |
           if [[ -n "${TF_VAR_domain_name:-}" && -n "${TF_VAR_cloudflare_zone_id:-}" ]]; then
             tofu apply -auto-approve -var="manage_worker_domain=true"
           else
-            echo "Skipping custom domain bind (DOMAIN_NAME / CLOUDFLARE_ZONE_ID not set)."
+            tofu apply -auto-approve -var="manage_worker_domain=false"
           fi

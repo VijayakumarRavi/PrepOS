@@ -1,5 +1,19 @@
 @import 'leaflet/dist/leaflet.css';
 
+@font-face {
+	font-family: 'Plus Jakarta Sans';
+	src: url('@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
+	font-weight: 200 800;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: Fraunces;
+	src: url('@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2') format('woff2');
+	font-weight: 100 900;
+	font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

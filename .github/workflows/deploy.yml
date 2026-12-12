@@ -15,7 +15,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
   deploy:
+    needs: verify
     name: Provision, Migrate & Deploy PrepOS
     runs-on: ubuntu-latest
     environment: production
@@ -42,28 +45,17 @@ jobs:
       - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version: 1.13.11
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-
-      - uses: Swatinem/rust-cache@v2
+          tofu_wrapper: false
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: sqlx-cli,cargo-binstall
-
-      - name: Install worker-build
-        run: |
-          if ! command -v worker-build >/dev/null 2>&1; then
-            cargo binstall -y worker-build@0.9.0 || cargo install worker-build --version 0.9.0 --locked
-          fi
+          tool: sqlx-cli
 
       - name: Provision Base Infra via OpenTofu (R2 state with lockfile)
         working-directory: infra
@@ -93,19 +85,26 @@ jobs:
             echo "UPSTASH_REST_TOKEN=$UPSTASH_REST_TOKEN"
           } >> "$GITHUB_ENV"
 
-      - name: Apply Supabase Postgres Migrations
+      - name: Install locked dependencies
+        run: |
+          npm ci --prefix api
+          npm ci --prefix frontend
+
+      - name: Migrate PostgreSQL and reconcile Auth
         env:
           DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BOOTSTRAP_ADMIN_EMAIL: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
+          BOOTSTRAP_ADMIN_PASSWORD: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
         run: |
-          [[ "$SUPABASE_PUBLISHABLE_KEY" == sb_publishable_* ]] || { echo "Set the project's publishable key"; exit 1; }
           sqlx migrate run --source ./migrations
-          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/check-auth-cutover.sql
+          node api/provision.ts
 
-      - name: Install Frontend Dependencies (Wrangler CLI)
-        working-directory: frontend
-        run: npm ci
-
-      - name: Deploy Rust API Worker
+      - name: Deploy Hono API Worker
         env:
           SMTP_FROM: ${{ secrets.SMTP_FROM }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
@@ -150,3 +149,9 @@ jobs:
           else
             tofu apply -auto-approve -var="manage_worker_domain=false"
           fi
+
+      - name: Verify HTTPS, database connectivity and storefront
+        run: |
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 10 "$APP_URL/api/v1/health" | jq -e '.database == true'
+          curl -fsS "$APP_URL/api/v1/menu" | jq -e '.items | type == "array"'
+          curl -fsS "$APP_URL/" | grep -qi 'PrepOS'

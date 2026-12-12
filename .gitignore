@@ -18,3 +18,7 @@ infra/*.tfstate.*
 infra/terraform.tfvars
 infra/backend.hcl
 infra/crash*.log
+
+.dev.vars
+.dev.vars.*
+supabase/.temp/

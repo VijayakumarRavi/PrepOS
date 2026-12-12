@@ -15,10 +15,6 @@ pub fn json_created<T: Serialize>(body: &T) -> WorkerResult<Response> {
     Ok(Response::from_json(body)?.with_status(201))
 }
 
-pub fn json_accepted<T: Serialize>(body: &T) -> WorkerResult<Response> {
-    Ok(Response::from_json(body)?.with_status(202))
-}
-
 pub async fn parse_json_body<T: DeserializeOwned>(req: &mut Request) -> AppResult<T> {
     let text = req
         .text()
@@ -77,42 +73,6 @@ pub fn parse_uuid_param(raw: Option<&String>, label: &str) -> AppResult<Uuid> {
     Uuid::parse_str(s).map_err(|_| AppError::BadRequest(format!("Invalid {label} UUID")))
 }
 
-pub fn extract_cookie(req: &Request, name: &str) -> Option<String> {
-    let cookie_hdr = req.headers().get("Cookie").ok().flatten()?;
-    for part in cookie_hdr.split(';') {
-        let trimmed = part.trim();
-        if let Some((k, v)) = trimmed.split_once('=') {
-            if k.trim() == name {
-                let val = v.trim();
-                if !val.is_empty() {
-                    return Some(val.to_string());
-                }
-            }
-        }
-    }
-    None
-}
-
-pub fn format_cookie(
-    name: &str,
-    path: &str,
-    value: &str,
-    secure: bool,
-    max_age_secs: i64,
-) -> String {
-    let mut parts = vec![
-        format!("{}={}", name, value),
-        format!("Path={}", path),
-        "HttpOnly".to_string(),
-        "SameSite=Lax".to_string(),
-        format!("Max-Age={}", max_age_secs.max(0)),
-    ];
-    if secure {
-        parts.push("Secure".to_string());
-    }
-    parts.join("; ")
-}
-
 pub fn with_header(resp: Response, key: &str, value: &str) -> WorkerResult<Response> {
     let headers = Headers::new();
     for (k, v) in resp.headers().entries() {
@@ -120,30 +80,6 @@ pub fn with_header(resp: Response, key: &str, value: &str) -> WorkerResult<Respo
     }
     headers.set(key, value)?;
     Ok(resp.with_headers(headers))
-}
-
-pub fn with_set_cookies(resp: Response, cookies: &[String]) -> WorkerResult<Response> {
-    if cookies.is_empty() {
-        return Ok(resp);
-    }
-    let headers = Headers::new();
-    for (k, v) in resp.headers().entries() {
-        let _ = headers.append(&k, &v);
-    }
-    for c in cookies {
-        headers.append("Set-Cookie", c)?;
-    }
-    Ok(resp.with_headers(headers))
-}
-
-pub fn redirect_found(location: &str, cookies: &[String]) -> WorkerResult<Response> {
-    let headers = Headers::new();
-    headers.set("Location", location)?;
-    headers.set("Cache-Control", "no-store")?;
-    for c in cookies {
-        headers.append("Set-Cookie", c)?;
-    }
-    Ok(Response::empty()?.with_status(302).with_headers(headers))
 }
 
 pub fn finish_result(res: AppResult<Response>) -> WorkerResult<Response> {

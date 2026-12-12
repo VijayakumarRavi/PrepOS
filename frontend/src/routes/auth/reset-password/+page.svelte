@@ -4,6 +4,7 @@
 	import { AlertCircle, CheckCircle2, Lock } from 'lucide-svelte';
 
 	let newPassword = '';
+	let code = '';
 	let confirmPassword = '';
 	let errorMsg = '';
 	let done = false;
@@ -15,7 +16,7 @@
 			errorMsg = 'Passwords do not match.';
 			return;
 		}
-		const token = $page.url.searchParams.get('token');
+		const token = $page.url.searchParams.get('token_hash');
 		if (!token) {
 			errorMsg = 'Missing password reset token.';
 			return;
@@ -24,7 +25,7 @@
 		try {
 			await apiFetch('/api/v1/auth/reset-password', {
 				method: 'POST',
-				body: JSON.stringify({ token, new_password: newPassword })
+				body: JSON.stringify({ token_hash: token, code, new_password: newPassword })
 			});
 			done = true;
 		} catch (e) {
@@ -49,7 +50,7 @@
 		{:else}
 			<h1 class="text-2xl font-bold text-ink">Choose a new password</h1>
 			{#if errorMsg}
-				<div class="mt-4 p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-sm flex items-start gap-2">
+				<div role="alert" class="mt-4 p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-sm flex items-start gap-2">
 					<AlertCircle size={16} class="mt-0.5 shrink-0" />
 					<span>{errorMsg}</span>
 				</div>
@@ -60,7 +61,7 @@
 					<div class="relative">
 						<Lock size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
 						<input
-							id="np"
+							id="np" name="np" autocomplete="new-password"
 							type="password"
 							required
 							minlength="8"
@@ -74,7 +75,7 @@
 					<div class="relative">
 						<Lock size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
 						<input
-							id="cp"
+							id="cp" name="cp" autocomplete="new-password"
 							type="password"
 							required
 							minlength="8"
@@ -82,6 +83,11 @@
 							class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-border bg-canvas text-sm focus:outline-none focus:border-ink"
 						/>
 					</div>
+				</div>
+				<div>
+					<label for="reset-code" class="block text-sm font-medium text-ink mb-1">Authenticator code (if enabled)</label>
+					<input id="reset-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" bind:value={code}
+						class="w-full px-3 py-2.5 rounded-lg border border-border bg-canvas text-sm" />
 				</div>
 				<button
 					type="submit"

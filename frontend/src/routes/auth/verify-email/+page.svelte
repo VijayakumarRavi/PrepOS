@@ -8,7 +8,7 @@
 	let message = 'Verifying your email token...';
 
 	onMount(async () => {
-		const token = $page.url.searchParams.get('token');
+		const token = $page.url.searchParams.get('token_hash');
 		if (!token) {
 			status = 'error';
 			message = 'Verification token is missing from the link.';
@@ -17,7 +17,7 @@
 		try {
 			const res = await apiFetch<{ message: string }>('/api/v1/auth/verify-email', {
 				method: 'POST',
-				body: JSON.stringify({ token })
+				body: JSON.stringify({ token_hash: token })
 			});
 			status = 'ok';
 			message = res.message;

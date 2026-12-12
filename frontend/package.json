@@ -9,7 +9,8 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "cf:types": "wrangler types --include-runtime=false --include-main-module=false --strict-vars=false",
     "cf:dry-run": "wrangler deploy --dry-run",
-    "cf:deploy": "wrangler deploy"
+    "cf:deploy": "wrangler deploy",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "devDependencies": {
     "@sveltejs/adapter-cloudflare": "^2.3.4",
@@ -30,6 +31,8 @@
   },
   "type": "module",
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "leaflet": "^1.9.4"
   }
 }

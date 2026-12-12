@@ -298,7 +298,7 @@
 			</div>
 
 			{#if errorMsg}
-				<div class="p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-sm flex items-center gap-2">
+				<div role="alert" class="p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-sm flex items-center gap-2">
 					<AlertCircle size={16} />
 					<span>{errorMsg}</span>
 				</div>
@@ -489,7 +489,7 @@
 						<div>
 							<label for="cur-pw" class="block text-xs font-semibold text-ink-secondary mb-1">Current Password</label>
 							<input
-								id="cur-pw"
+								id="cur-pw" name="cur-pw" autocomplete="current-password"
 								type="password"
 								required
 								bind:value={currentPassword}
@@ -500,7 +500,7 @@
 					<div>
 						<label for="new-pw" class="block text-xs font-semibold text-ink-secondary mb-1">New Password</label>
 						<input
-							id="new-pw"
+							id="new-pw" name="new-pw" autocomplete="new-password"
 							type="password"
 							required
 							minlength="8"
@@ -511,7 +511,7 @@
 					<div>
 						<label for="conf-pw" class="block text-xs font-semibold text-ink-secondary mb-1">Confirm New</label>
 						<input
-							id="conf-pw"
+							id="conf-pw" name="conf-pw" autocomplete="new-password"
 							type="password"
 							required
 							minlength="8"

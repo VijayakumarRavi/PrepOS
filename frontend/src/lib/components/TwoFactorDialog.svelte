@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createEventDispatcher, tick } from 'svelte';
 	import { apiFetch, ApiError } from '$lib/api';
-	import { Check, Copy, KeyRound, Lock, ShieldCheck, X } from 'lucide-svelte';
+	import { Check, Copy, KeyRound, Lock, X } from 'lucide-svelte';
 
 	const dialogExtraAttrs: Record<string, string> = { closedby: 'any' };
 
@@ -18,14 +18,12 @@
 	let pressedOutside = false;
 
 	let loadingSetup = false;
-	let totpSetup: { secret: string; otpauth_uri: string; qr_svg: string } | null = null;
+	let totpSetup: { id: string; secret: string; qr_code: string } | null = null;
 	let code = '';
 	let currentPassword = '';
 	let submitting = false;
-	let backupCodes: string[] = [];
 	let errorMsg = '';
 	let copiedSecret = false;
-	let copiedCodes = false;
 
 	$: if (open && dialogEl && !dialogEl.open) {
 		openModal();
@@ -37,9 +35,7 @@
 		errorMsg = '';
 		code = '';
 		currentPassword = '';
-		backupCodes = [];
 		copiedSecret = false;
-		copiedCodes = false;
 		dialogEl?.showModal();
 		await tick();
 
@@ -47,7 +43,7 @@
 			loadingSetup = true;
 			totpSetup = null;
 			try {
-				totpSetup = await apiFetch<{ secret: string; otpauth_uri: string; qr_svg: string }>(
+				totpSetup = await apiFetch<{ id: string; secret: string; qr_code: string }>(
 					'/api/v1/profile/2fa/setup',
 					{ method: 'POST' }
 				);
@@ -71,30 +67,25 @@
 		return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
 	}
 
-	async function copyText(val: string, kind: 'secret' | 'codes') {
-		if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-		await navigator.clipboard.writeText(val);
-		if (kind === 'secret') {
-			copiedSecret = true;
-			setTimeout(() => (copiedSecret = false), 2000);
-		} else {
-			copiedCodes = true;
-			setTimeout(() => (copiedCodes = false), 2000);
-		}
+	async function copySecret() {
+		if (!totpSetup || !navigator.clipboard) return;
+		await navigator.clipboard.writeText(totpSetup.secret);
+		copiedSecret = true;
+		setTimeout(() => (copiedSecret = false), 2000);
 	}
 
 	async function handleEnable() {
 		errorMsg = '';
 		submitting = true;
 		try {
-			const res = await apiFetch<{ message: string; backup_codes: string[] }>(
+			const res = await apiFetch<{ message: string }>(
 				'/api/v1/profile/2fa/enable',
 				{
 					method: 'POST',
-					body: JSON.stringify({ code: code.trim() })
+					body: JSON.stringify({ factor_id: totpSetup?.id, code: code.trim() })
 				}
 			);
-			backupCodes = res.backup_codes;
+			closeSelf();
 			totpSetup = null;
 			code = '';
 			dispatch('updated', { message: res.message });
@@ -147,9 +138,7 @@
 				</span>
 				<div class="min-w-0">
 					<h1 id="twofa-dialog-title" class="text-sm font-semibold text-ink truncate">
-						{#if backupCodes.length > 0}
-							Save Backup Recovery Codes
-						{:else if mode === 'setup'}
+						{#if mode === 'setup'}'}
 							Set up Two-Factor Authentication
 						{:else}
 							Disable Two-Factor Authentication
@@ -176,57 +165,17 @@
 				</div>
 			{/if}
 
-			{#if backupCodes.length > 0}
-				<div class="space-y-3">
-					<div class="flex items-start gap-2.5 p-3 rounded-xl bg-basil-soft border border-basil-border text-xs text-ink">
-						<ShieldCheck size={16} class="text-basil shrink-0 mt-0.5" />
-						<p class="leading-relaxed">
-							2FA is active. Store these 8 single-use backup codes safely in case you lose access to your authenticator app.
-						</p>
-					</div>
-
-					<div class="grid grid-cols-2 gap-2">
-						{#each backupCodes as bcode}
-							<code class="px-3 py-2 rounded-lg bg-canvas border border-border font-mono text-xs text-center text-ink tabular-nums">
-								{bcode}
-							</code>
-						{/each}
-					</div>
-
-					<div class="flex items-center justify-between gap-2 pt-2">
-						<button
-							type="button"
-							on:click={() => copyText(backupCodes.join('\n'), 'codes')}
-							class="px-3.5 py-2 rounded-lg border border-border bg-canvas hover:bg-subtle text-xs font-medium text-ink inline-flex items-center gap-1.5"
-						>
-							{#if copiedCodes}
-								<Check size={14} class="text-basil" />
-								<span>Copied</span>
-							{:else}
-								<Copy size={14} />
-								<span>Copy all codes</span>
-							{/if}
-						</button>
-						<button
-							type="button"
-							on:click={closeSelf}
-							class="px-5 py-2 rounded-lg bg-ember hover:bg-ember-hover text-white text-xs font-semibold"
-						>
-							Done
-						</button>
-					</div>
-				</div>
-			{:else if mode === 'setup'}
+			{#if mode === 'setup'}'}
 				{#if loadingSetup}
 					<div class="py-10 flex flex-col items-center justify-center gap-3 text-xs text-ink-secondary">
-						<div class="w-40 h-40 rounded-xl bg-subtle animate-pulse"></div>
+						<div class="w-40 h-40 rounded-xl bg-subtle"></div>
 						<span>Generating authenticator secret</span>
 					</div>
 				{:else if totpSetup}
 					<div class="space-y-4">
 						<div class="p-4 rounded-xl bg-canvas border border-border flex flex-col items-center gap-3">
 							<div class="qr-frame w-44 h-44 bg-white p-3 rounded-xl overflow-hidden flex items-center justify-center shrink-0">
-								{@html totpSetup.qr_svg}
+								<img src={totpSetup.qr_code} alt="Authenticator setup QR code" class="h-full w-full" />
 							</div>
 							<p class="text-xs text-ink-secondary text-center">
 								Scan with Google Authenticator, 1Password, or Bitwarden
@@ -241,7 +190,7 @@
 								</code>
 								<button
 									type="button"
-									on:click={() => copyText(totpSetup?.secret ?? '', 'secret')}
+									on:click={copySecret}
 									class="px-3 py-2 rounded-lg border border-border bg-canvas hover:bg-subtle text-xs font-medium text-ink inline-flex items-center gap-1 shrink-0"
 								>
 									{#if copiedSecret}
@@ -296,7 +245,7 @@
 			{:else}
 				<form on:submit|preventDefault={handleDisable} class="space-y-4">
 					<p class="text-xs text-ink-secondary leading-relaxed">
-						Enter {#if hasPassword}your account password and {/if}a 6-digit authenticator code or unused backup code to turn off two-factor authentication.
+						Enter {#if hasPassword}your account password and {/if}a 6-digit authenticator code to turn off two-factor authentication.
 					</p>
 
 					{#if hasPassword}
@@ -307,7 +256,7 @@
 							<div class="relative">
 								<Lock size={14} class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
 								<input
-									id="twofa-dis-pw"
+									id="twofa-dis-pw" autocomplete="current-password"
 									type="password"
 									required
 									bind:value={currentPassword}
@@ -319,7 +268,7 @@
 
 					<div>
 						<label for="twofa-dis-code" class="block text-xs font-medium text-ink-secondary mb-1">
-							6-digit or backup code
+							Authenticator code
 						</label>
 						<!-- svelte-ignore a11y-autofocus -->
 						<input
@@ -355,11 +304,3 @@
 		</div>
 	</div>
 </dialog>
-
-<style>
-	.qr-frame :global(svg) {
-		width: 100%;
-		height: 100%;
-		display: block;
-	}
-</style>

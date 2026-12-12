@@ -8,13 +8,11 @@ pub async fn health_check(_req: Request, ctx: RouteContext<AppState>) -> WorkerR
         Ok(db) => pg_query_one(&*db, "SELECT 1", &[]).await.is_ok(),
         Err(_) => false,
     };
-    let redis_ok = ctx.data.redis.ping().await.is_ok();
-    let status = if db_ok && redis_ok { 200 } else { 503 };
+    let status = if db_ok { 200 } else { 503 };
 
     Ok(Response::from_json(&json!({
-        "status": if db_ok && redis_ok { "ok" } else { "degraded" },
-        "database": db_ok,
-        "cache": redis_ok
+        "status": if db_ok { "ok" } else { "degraded" },
+        "database": db_ok
     }))?
     .with_status(status))
 }

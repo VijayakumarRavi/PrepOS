@@ -35,18 +35,6 @@ pub struct OrderInvoiceData {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EmailKind {
-    VerifyEmail {
-        full_name: String,
-        kitchen_name: String,
-        verify_url: String,
-        expires_hours: u64,
-    },
-    ResetPassword {
-        full_name: String,
-        kitchen_name: String,
-        reset_url: String,
-        expires_minutes: u64,
-    },
     OrderInvoice(Box<OrderInvoiceData>),
 }
 
@@ -146,22 +134,6 @@ impl MailQueue {
 }
 
 #[derive(Serialize)]
-struct VerifyCtx<'a> {
-    full_name: &'a str,
-    kitchen_name: &'a str,
-    verify_url: &'a str,
-    expires_hours: u64,
-}
-
-#[derive(Serialize)]
-struct ResetCtx<'a> {
-    full_name: &'a str,
-    kitchen_name: &'a str,
-    reset_url: &'a str,
-    expires_minutes: u64,
-}
-
-#[derive(Serialize)]
 struct InvoiceCtx<'a> {
     customer_name: &'a str,
     order_number: &'a str,
@@ -181,48 +153,6 @@ struct InvoiceCtx<'a> {
 
 fn render_job(templates: &TemplateRenderer, job: &EmailJob) -> AppResult<CapturedEmail> {
     let (subject, html_body, text_body) = match &job.kind {
-        EmailKind::VerifyEmail {
-            full_name,
-            kitchen_name,
-            verify_url,
-            expires_hours,
-        } => {
-            let html = templates.render(
-                "verify_email.html",
-                &VerifyCtx {
-                    full_name,
-                    kitchen_name,
-                    verify_url,
-                    expires_hours: *expires_hours,
-                },
-            )?;
-            let text = format!(
-                "Hi {},\n\nVerify your {} email address using this link (expires in {} hours):\n{}\n",
-                full_name, kitchen_name, expires_hours, verify_url
-            );
-            (format!("Verify your {} account", kitchen_name), html, text)
-        }
-        EmailKind::ResetPassword {
-            full_name,
-            kitchen_name,
-            reset_url,
-            expires_minutes,
-        } => {
-            let html = templates.render(
-                "reset_password.html",
-                &ResetCtx {
-                    full_name,
-                    kitchen_name,
-                    reset_url,
-                    expires_minutes: *expires_minutes,
-                },
-            )?;
-            let text = format!(
-                "Hi {},\n\nReset your {} password using this link (expires in {} minutes):\n{}\n",
-                full_name, kitchen_name, expires_minutes, reset_url
-            );
-            (format!("Reset your {} password", kitchen_name), html, text)
-        }
         EmailKind::OrderInvoice(inv) => {
             let html = templates.render(
                 "order_invoice.html",

@@ -33,22 +33,6 @@ fn is_mutating_method(method: &Method) -> bool {
     )
 }
 
-fn client_ip(req: &Request) -> String {
-    req.headers()
-        .get("CF-Connecting-IP")
-        .ok()
-        .flatten()
-        .or_else(|| {
-            req.headers()
-                .get("X-Forwarded-For")
-                .ok()
-                .flatten()
-                .and_then(|v| v.split(',').next().map(|s| s.trim().to_string()))
-        })
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "unknown".to_string())
-}
-
 fn check_csrf_headers(req: &Request, state: &AppState, is_prod: bool) -> Result<(), AppError> {
     if !is_prod || !is_mutating_method(&req.method()) {
         return Ok(());
@@ -62,36 +46,6 @@ fn check_csrf_headers(req: &Request, state: &AppState, is_prod: bool) -> Result<
         if sec_fetch_site.eq_ignore_ascii_case("cross-site") {
             return Err(AppError::Forbidden(
                 "Cross-site mutation request rejected".into(),
-            ));
-        }
-    }
-    Ok(())
-}
-
-async fn apply_public_ip_rate_limit(req: &Request, state: &AppState) -> Result<(), AppError> {
-    if req.method() != Method::Post {
-        return Ok(());
-    }
-    let path = req.path();
-    let limit = match path.as_str() {
-        "/api/v1/auth/register" | "/api/v1/auth/resend-verification" => {
-            Some(("auth_email_ip", 8_u64, 300_i64))
-        }
-        "/api/v1/auth/forgot-password" => Some(("auth_reset_ip", 8_u64, 300_i64)),
-        "/api/v1/auth/reset-password" | "/api/v1/auth/verify-email" | "/api/v1/auth/login/2fa" => {
-            Some(("auth_token_ip", 20_u64, 300_i64))
-        }
-        _ => None,
-    };
-    if let Some((bucket, max, window)) = limit {
-        let ip = client_ip(req);
-        if !state
-            .redis
-            .check_rate_limit(bucket, &ip, max, window)
-            .await?
-        {
-            return Err(AppError::TooManyRequests(
-                "Too many requests from this network. Please try again shortly.".into(),
             ));
         }
     }
@@ -150,57 +104,12 @@ pub async fn main(req: Request, env: Env, ctx: Context) -> WorkerResult<Response
         return apply_api_security_headers(err.into_worker_response()?);
     }
 
-    if let Err(err) = apply_public_ip_rate_limit(&req, &state).await {
-        return apply_api_security_headers(err.into_worker_response()?);
-    }
-
     let router = Router::with_data(state)
         .get_async("/api/v1/health", api::health_handlers::health_check)
-        // Auth & Identity
-        .post_async("/api/v1/auth/register", auth::handlers::register)
-        .post_async(
-            "/api/v1/auth/verify-email",
-            auth::handlers::verify_email_post,
-        )
-        .get_async(
-            "/api/v1/auth/verify-email",
-            auth::handlers::verify_email_get,
-        )
-        .post_async(
-            "/api/v1/auth/resend-verification",
-            auth::handlers::resend_verification,
-        )
-        .post_async("/api/v1/auth/login", auth::handlers::login)
-        .post_async("/api/v1/auth/login/2fa", auth::handlers::login_2fa)
-        .post_async("/api/v1/auth/logout", auth::handlers::logout)
-        .post_async(
-            "/api/v1/auth/forgot-password",
-            auth::handlers::forgot_password,
-        )
-        .post_async(
-            "/api/v1/auth/reset-password",
-            auth::handlers::reset_password,
-        )
-        .get_async("/api/v1/auth/providers", auth::handlers::oauth_providers)
-        .get_async(
-            "/api/v1/auth/oauth/:provider/start",
-            auth::handlers::oauth_start,
-        )
-        .get_async(
-            "/api/v1/auth/oauth/:provider/callback",
-            auth::handlers::oauth_callback,
-        )
         // Protected Profile & R2 Media
         .get_async("/api/v1/profile", auth::handlers::get_profile)
         .patch_async("/api/v1/profile", auth::handlers::update_profile)
         .post_async("/api/v1/profile/avatar", auth::handlers::upload_avatar)
-        .post_async(
-            "/api/v1/profile/change-password",
-            auth::handlers::change_password,
-        )
-        .post_async("/api/v1/profile/2fa/setup", auth::handlers::setup_2fa)
-        .post_async("/api/v1/profile/2fa/enable", auth::handlers::enable_2fa)
-        .post_async("/api/v1/profile/2fa/disable", auth::handlers::disable_2fa)
         .get_async("/api/v1/profile/addresses", auth::handlers::list_addresses)
         .post_async("/api/v1/profile/addresses", auth::handlers::create_address)
         .patch_async(

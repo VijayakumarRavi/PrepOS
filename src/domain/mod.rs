@@ -5,4 +5,3 @@ pub mod models;
 pub mod moderation;
 pub mod order_service;
 pub mod review_service;
-pub mod seed;

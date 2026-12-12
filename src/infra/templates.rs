@@ -2,8 +2,6 @@ use crate::error::{AppError, AppResult};
 use minijinja::{AutoEscape, Environment};
 use serde::Serialize;
 
-const VERIFY_EMAIL_HTML: &str = include_str!("../../templates/emails/verify_email.html");
-const RESET_PASSWORD_HTML: &str = include_str!("../../templates/emails/reset_password.html");
 const ORDER_INVOICE_HTML: &str = include_str!("../../templates/emails/order_invoice.html");
 
 #[derive(Clone)]
@@ -21,10 +19,6 @@ impl TemplateRenderer {
                 AutoEscape::None
             }
         });
-        env.add_template("verify_email.html", VERIFY_EMAIL_HTML)
-            .map_err(|e| AppError::Internal(format!("template load failed: {}", e)))?;
-        env.add_template("reset_password.html", RESET_PASSWORD_HTML)
-            .map_err(|e| AppError::Internal(format!("template load failed: {}", e)))?;
         env.add_template("order_invoice.html", ORDER_INVOICE_HTML)
             .map_err(|e| AppError::Internal(format!("template load failed: {}", e)))?;
 

@@ -24,18 +24,12 @@ pub enum AppError {
     #[error("Order prices changed. Review the updated total before placing the order.")]
     CheckoutPriceChanged,
 
-    #[error("{0}")]
-    TooManyRequests(String),
-
     #[error("database error: {message}")]
     Database {
         code: Option<String>,
         constraint: Option<String>,
         message: String,
     },
-
-    #[error("cache error: {0}")]
-    Redis(String),
 
     #[error("internal server error: {0}")]
     Internal(String),
@@ -99,8 +93,7 @@ impl AppError {
             Self::NotFound(_) => "NOT_FOUND",
             Self::Conflict(_) => "CONFLICT",
             Self::CheckoutPriceChanged => "CHECKOUT_PRICE_CHANGED",
-            Self::TooManyRequests(_) => "RATE_LIMITED",
-            Self::Database { .. } | Self::Redis(_) | Self::Internal(_) => "INTERNAL_ERROR",
+            Self::Database { .. } | Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
 
@@ -111,8 +104,7 @@ impl AppError {
             Self::Forbidden(_) | Self::EmailNotVerified(_) => 403,
             Self::NotFound(_) => 404,
             Self::Conflict(_) | Self::CheckoutPriceChanged => 409,
-            Self::TooManyRequests(_) => 429,
-            Self::Database { .. } | Self::Redis(_) | Self::Internal(_) => 500,
+            Self::Database { .. } | Self::Internal(_) => 500,
         }
     }
 
@@ -128,13 +120,6 @@ impl AppError {
                     })
                 );
                 "An unexpected database error occurred".to_string()
-            }
-            Self::Redis(detail) => {
-                worker::console_error!(
-                    "{}",
-                    serde_json::json!({ "event": "redis_error", "message": detail })
-                );
-                "An unexpected session store error occurred".to_string()
             }
             Self::Internal(detail) => {
                 worker::console_error!(

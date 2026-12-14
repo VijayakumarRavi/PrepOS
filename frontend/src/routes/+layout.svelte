@@ -29,6 +29,10 @@
 	});
 
 	$: currentPath = $page.url.pathname.replace(/\/$/, '') || '/';
+	const storefrontLinks = [
+		['/', 'Home'], ['/#reviews', 'Reviews'], ['/menu', 'Menu'], ['/about', 'About me'], ['/orders', 'My orders']
+	];
+	$: activeLink = currentPath === '/' && $page.url.hash === '#reviews' ? '/#reviews' : currentPath;
 	const pages: Record<string, [string,string]> = {
 		'/': ['PrepOS | Breakfast and rice bowls in Bengaluru', 'Order overnight oats, fruit bowls, salads and rice bowls from PrepOS in Bengaluru for delivery or pickup.'],
 		'/menu': ['Menu and prices | PrepOS Bengaluru', 'Browse breakfast combos, omelettes, chaats, juices and bowls. Pick a portion and customise your order for pickup or delivery.'],
@@ -71,7 +75,7 @@
 		<meta property="og:description" content={seo[1]} />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content={canonical} />
-		<meta property="og:image" content="https://prepos.vjlab.dev/dishes/morning-glow-combo.webp" />
+		<meta property="og:image" content="https://prepos.vjlab.dev/thali.webp" />
 		<meta name="twitter:card" content="summary_large_image" />
 	{:else}<meta name="robots" content="noindex,nofollow" />{/if}
 </svelte:head>
@@ -119,11 +123,9 @@
 					PrepOS
 				</a>
 				<nav class="links hidden lg:flex" aria-label="Main">
-					<a href="/" aria-current={currentPath === '/' && $page.url.hash !== '#reviews' ? 'page' : undefined}>Home</a>
-					<a href="/menu" aria-current={currentPath.startsWith('/menu') ? 'page' : undefined}>Menu</a>
-					<a href="/#reviews" aria-current={$page.url.hash === '#reviews' && currentPath === '/' ? 'location' : undefined}>Reviews</a>
-					<a href="/about" aria-current={currentPath === '/about' ? 'page' : undefined}>About me</a>
-					{#if $auth.user}<a href="/orders">My orders</a>{/if}
+					{#each storefrontLinks as [href, label]}
+						<a {href} aria-current={activeLink === href ? (href === '/#reviews' ? 'location' : 'page') : undefined}>{label}</a>
+					{/each}
 				</nav>
 			{/if}
 
@@ -207,11 +209,10 @@
 		</div>
 		{#if menuOpen && !isKitchenRole}
 			<nav class="links lg:hidden flex flex-col p-5 border-t border-border" aria-label="Mobile">
-				{#each [['/', 'Home'], ['/menu', 'Menu'], ['/#reviews', 'Reviews'], ['/about', 'About me']] as link}
-					<a href={link[0]}>{link[1]}</a>
+				{#each storefrontLinks as [href, label]}
+					<a {href} aria-current={activeLink === href ? (href === '/#reviews' ? 'location' : 'page') : undefined}>{label}</a>
 				{/each}
 				{#if $auth.user}
-					<a href="/orders">My orders</a>
 					<a href="/profile">Profile</a>
 				{:else}
 					<a href="/auth/register">Create account</a>

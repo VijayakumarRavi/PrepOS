@@ -14,6 +14,7 @@ test('landing page supports navigation even during a menu outage', async ({ page
 	expect(await page.locator('img.meal').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 	if (isMobile) await page.getByRole('button', { name: 'Navigation' }).click();
+	expect((await page.getByRole('navigation').getByRole('link').allTextContents()).slice(0, 5)).toEqual(['Home', 'Reviews', 'Menu', 'About me', 'My orders']);
 	await page.getByRole('navigation').getByRole('link', { name: 'Reviews' }).click();
 	await expect(page.getByRole('heading', { name: 'Customer reviews' })).toBeInViewport();
 	await page.getByRole('link', { name: 'Sign in to review' }).click();
@@ -26,7 +27,7 @@ test('today’s dishes link straight to the selected meal and cart', async ({ pa
 			kitchen: { name: 'PrepOS', is_accepting_orders: true, default_prep_minutes: 25 },
 			categories: [],
 			items: [{
-				id: 'thali', name: 'Lunch thali', category_name: 'Meals', description: 'Dal with rice',
+				id: 'thali', name: 'Lunch thali', category_name: 'Meals', description: 'Dal with rice', image_url: '/dishes/example.webp',
 				is_available: true, is_veg: true, dietary_tags: [], prep_time_minutes: 25,
 				variants: [{ id: 'regular', name: 'Regular', price_direct_cents: 15000, is_default: true }],
 				add_ons: []
@@ -35,6 +36,7 @@ test('today’s dishes link straight to the selected meal and cart', async ({ pa
 	}));
 	await page.goto('/');
 	await expect(page.getByText(/Kitchen open.*25 min/)).toBeVisible();
+	await expect(page.locator('img[src*="/dishes/"], meta[content*="/dishes/"]')).toHaveCount(0);
 	await page.getByRole('link', { name: /Lunch thali/ }).click();
 	await expect(page).toHaveURL(/\/menu\/?\?dish=thali$/);
 	await page.getByRole('button', { name: 'Add to Order', exact: true }).click();

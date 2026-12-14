@@ -71,7 +71,7 @@ jobs:
           npm run build
       - name: Browser smoke tests
         run: |
-          npx playwright install --with-deps --only-shell chromium
+          npx playwright install --only-shell chromium
           npm run test:e2e
       - name: Wrangler deploy dry-run
         run: npm run cf:dry-run

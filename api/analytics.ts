@@ -17,7 +17,7 @@ WITH dates AS (
 ), period AS (
   SELECT today, today - $2::int AS first_day FROM dates
 ), sales AS (
-  SELECT id,channel,status,total_cents,net_payout_cents,total_cogs_cents,net_profit_cents,
+  SELECT id,channel,status,subtotal_cents-discount_cents AS food_sales,total_cents,net_payout_cents,total_cogs_cents,net_profit_cents,
          (created_at AT TIME ZONE $1::text)::date AS day
   FROM orders,period
   WHERE created_at >= (first_day::timestamp AT TIME ZONE $1::text) AND created_at < NOW()
@@ -25,6 +25,10 @@ WITH dates AS (
   SELECT * FROM sales WHERE status <> 'cancelled'
 ), totals AS (
   SELECT count(*) AS total_orders,
+         round(100.0 * sum(total_cogs_cents) / nullif(sum(food_sales),0),1)::float8 AS cogs_pct,
+         coalesce(sum(food_sales),0)::bigint AS food_sales_cents,
+         ARRAY(SELECT jsonb_build_object('category',category,'amount',sum(amount_cents),'bills',count(*))
+           FROM expenses,period WHERE expense_date BETWEEN first_day AND today GROUP BY category ORDER BY category) AS expense_groups,
          count(*) FILTER (WHERE status IN ('pending','accepted','preparing','ready','out_for_delivery')) AS active_orders,
          (SELECT count(*) FROM sales WHERE status='cancelled') AS cancelled_orders,
          coalesce(sum(total_cents),0)::bigint AS gross_sales_cents,

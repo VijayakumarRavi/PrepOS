@@ -40,6 +40,7 @@ type Checkout = z.output<typeof checkout>;
 type Partner = z.output<typeof partner>;
 type User = { id: string; role: string };
 type Ingredient = {
+  track_stock: boolean;
   id: string;
   name: string;
   current_stock: number;
@@ -115,7 +116,7 @@ async function resolveCart(db: Client, items: Checkout['items'], aggregator: boo
   const ingredients = new Map(stock.rows.map((i) => [i.id, i]));
   for (const [id, amount] of needed) {
     const ing = ingredients.get(id);
-    if (!ing || (amount > 0 && (!ing.is_available || amount > ing.current_stock + 1e-6))) {
+    if (!ing || (amount > 0 && (!ing.is_available || (ing.track_stock && amount > ing.current_stock + 1e-6)))) {
       fail(400, 'Insufficient stock for ' + (ing?.name ?? 'ingredient'));
     }
   }
@@ -126,7 +127,7 @@ async function resolveCart(db: Client, items: Checkout['items'], aggregator: boo
       const ing = ingredients.get(r.ingredient_id)!;
       if (!r.is_essential) {
         const extra = r.quantity_required * quantity;
-        if (!ing.is_available || needed.get(ing.id)! + extra > ing.current_stock + 1e-6) {
+        if (!ing.is_available || (ing.track_stock && needed.get(ing.id)! + extra > ing.current_stock + 1e-6)) {
           omitted.push(ing.name + ' (' + quantity + ' × ' + v.item_name + ')');
           continue;
         }
@@ -148,7 +149,7 @@ async function resolveCart(db: Client, items: Checkout['items'], aggregator: boo
     };
   });
   const deductions = [...needed]
-    .filter(([, qty]) => qty > 0)
+    .filter(([id, qty]) => qty > 0 && ingredients.get(id)!.track_stock)
     .map(([id, qty]) => ({ id, qty: Math.min(qty, ingredients.get(id)!.current_stock) }));
   return { payload, deductions, omitted, prep: Math.max(...variants.rows.map((v) => v.prep_time_minutes)) };
 }

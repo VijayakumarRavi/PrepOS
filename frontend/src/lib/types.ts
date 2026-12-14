@@ -63,6 +63,8 @@ export interface RecipeIngredient {
 }
 
 export interface MenuVariant {
+	nutrition?: number[] | null;
+	ingredients?: string[];
 	id: string;
 	menu_item_id: string;
 	name: string;
@@ -74,6 +76,7 @@ export interface MenuVariant {
 }
 
 export interface MenuAddon {
+	nutrition?: number[] | null;
 	group_name?: string | null;
 	id: string;
 	menu_item_id: string;
@@ -184,6 +187,8 @@ export interface Order {
 }
 
 export interface Ingredient {
+	track_stock?: boolean;
+	price_source?: string;
 	id: string;
 	name: string;
 	category: string;
@@ -231,6 +236,9 @@ export interface KitchenSettings {
 }
 
 export interface SalesAnalyticsReport {
+	cogs_pct: number | null;
+	food_sales_cents: number;
+	expense_groups: {category:string; amount:number; bills:number}[];
 	total_orders: number;
 	active_orders: number;
 	cancelled_orders: number;

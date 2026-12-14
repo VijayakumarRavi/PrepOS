@@ -10,6 +10,17 @@
 
 	const dispatch = createEventDispatcher<{ refresh: void }>();
 
+	async function reprice(ing: Ingredient) {
+		const value = prompt('Purchase price in ₹ per ' + ing.purchase_unit, String(ing.purchase_cost_cents / 100));
+		if (value === null) return;
+		if (!/^\d+(\.\d{1,2})?$/.test(value.trim())) { errorMsg = 'Enter a valid price.'; return; }
+		try {
+			await apiFetch('/api/v1/inventory/' + ing.id, {method:'PATCH',body:JSON.stringify({purchase_cost_cents:Math.round(Number(value)*100)})});
+			errorMsg = '';
+			dispatch('refresh');
+		} catch { errorMsg = 'Could not update purchase cost.'; }
+	}
+
 	let errorMsg = '';
 	let showCreateForm = false;
 	let name = '';
@@ -145,6 +156,7 @@
 
 	<!-- Inventory Table -->
 	<div class="bg-surface border border-border rounded-xl overflow-x-auto">
+		<p class="text-xs p-3">Recipe prices use retail estimates from 14 Dec 2026. Select a price to edit it. Adding stock starts inventory deductions for that ingredient.</p>
 		<table class="w-full text-left text-xs">
 			<thead class="bg-subtle border-b border-border text-ink-secondary">
 				<tr>
@@ -159,7 +171,7 @@
 			</thead>
 			<tbody class="divide-y divide-border">
 				{#each ingredients as ing (ing.id)}
-					{@const isLow = ing.current_stock <= ing.low_stock_threshold}
+					{@const isLow = ing.track_stock !== false && ing.current_stock <= ing.low_stock_threshold}
 					<tr class="hover:bg-canvas/60">
 						<td class="px-4 py-3">
 							<p class="font-semibold text-ink">{ing.name}</p>
@@ -167,13 +179,14 @@
 						</td>
 						<td class="px-4 py-3 capitalize text-ink-secondary">{ing.item_type}</td>
 						<td class="px-4 py-3 text-right font-mono font-bold tabular-nums {isLow ? 'text-danger' : 'text-ink'}">
-							{ing.current_stock.toFixed(1)} {ing.storage_unit}
+							{#if ing.track_stock === false}Cost only{:else}{ing.current_stock.toFixed(1)} {ing.storage_unit}{/if}
 						</td>
 						<td class="px-4 py-3 text-right font-mono tabular-nums text-ink-muted">
 							{ing.low_stock_threshold.toFixed(0)} {ing.storage_unit}
 						</td>
 						<td class="px-4 py-3 text-right font-mono tabular-nums text-ink">
-							{formatMoney(ing.purchase_cost_cents)} / {ing.purchase_unit}
+							<button class="underline" title="Edit purchase price" on:click={() => reprice(ing)}>{formatMoney(ing.purchase_cost_cents)} / {ing.purchase_unit}</button>
+							{#if ing.price_source}<br/><a href={ing.price_source} target="_blank" rel="noreferrer" class="text-xs underline">Retail reference</a>{/if}
 						</td>
 						<td class="px-4 py-3">
 							<button

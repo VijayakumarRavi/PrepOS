@@ -10,10 +10,12 @@
 	const dispatch = createEventDispatcher<{ refresh: void }>();
 
 	let expTitle = '';
-	let expCategory = 'Utilities';
+	const categories = ['Gas','Refrigeration','Electricity','Water','Packaging','Rent','Labour','Delivery','Maintenance','Other'];
+	let expCategory = 'Gas';
+	let usage = 1, rate = 0;
 	let expAmount = '';
 	let expVendor = '';
-	let expDate = new Date().toISOString().slice(0, 10);
+	let expDate = new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'});
 	let errorMsg = '';
 
 	$: maxDailyRev = Math.max(1, ...(report?.daily_series.map((d) => d.revenue_cents) ?? [1]));
@@ -57,17 +59,17 @@
 				<p class="text-[11px] text-ink-secondary mt-1">After commissions & tax</p>
 			</div>
 			<div class="bg-surface border border-border rounded-xl p-4">
-				<p class="text-xs font-medium text-ink-muted">Recipe & Pack COGS</p>
+				<p class="text-xs font-medium text-ink-muted">Estimated recipe COGS</p>
 				<p class="mt-1 text-xl font-bold tabular-nums text-ink">{formatMoney(report.total_cogs_cents)}</p>
-				<p class="text-[11px] text-ink-secondary mt-1">Auto-computed from recipes</p>
+				<p class="text-[11px] text-ink-secondary mt-1">{report.cogs_pct == null ? 'No food sales yet' : report.cogs_pct + '% of food sales after discounts'}</p>
 			</div>
 			<div class="bg-surface border border-border rounded-xl p-4">
 				<p class="text-xs font-medium text-ink-muted">OpEx Logged</p>
 				<p class="mt-1 text-xl font-bold tabular-nums text-ink">{formatMoney(report.total_expenses_cents)}</p>
-				<p class="text-[11px] text-ink-secondary mt-1">{expenses.length} recorded bills</p>
+				<p class="text-[11px] text-ink-secondary mt-1">{report.expense_groups.reduce((n,g)=>n+g.bills,0)} recorded bills</p>
 			</div>
 			<div class="bg-surface border border-border rounded-xl p-4">
-				<p class="text-xs font-medium text-ink-muted">True Net Profit</p>
+				<p class="text-xs font-medium text-ink-muted">Estimated net profit</p>
 				<p class="mt-1 text-xl font-bold tabular-nums {report.true_net_profit_cents >= 0 ? 'text-basil' : 'text-danger'}">
 					{formatMoney(report.true_net_profit_cents)}
 				</p>
@@ -166,9 +168,24 @@
 				{#if errorMsg}
 					<p class="text-xs text-danger">{errorMsg}</p>
 				{/if}
+				<div class="grid grid-cols-2 gap-2 text-xs">
+					{#each report.expense_groups as g}
+						<p>{g.category} · {formatMoney(g.amount)}</p>
+					{/each}
+				</div>
+				<p class="text-xs">Log each bill once. Split fridge usage out of the electricity total if recording it separately.</p>
+				<details class="text-sm">
+					<summary class="cursor-pointer">Estimate cost from units</summary>
+					<p class="my-2 text-xs">Use kWh for electricity, kg for gas or packs for supplies. For refrigeration use daily kWh × days. Estimates enter reporting only when logged.</p>
+					<label>Units <input class="bg-canvas border border-border rounded p-1 w-24" type="number" min="0" step="any" bind:value={usage}/></label>
+					<label>₹ per unit <input class="bg-canvas border border-border rounded p-1 w-24" type="number" min="0" step="any" bind:value={rate}/></label>
+					<button class="underline ml-2" disabled={!(rate>0 && usage>0)} on:click={()=>expAmount=(rate*usage).toFixed(2)}>Use {formatMoney(Math.round((rate*usage || 0)*100))}</button>
+				</details>
 				<form on:submit|preventDefault={addExpense} class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+					<select bind:value={expCategory} aria-label="Expense category" class="col-span-2 rounded bg-canvas border border-border p-2">{#each categories as category}<option>{category}</option>{/each}</select>
+					<input type="date" aria-label="Bill date" required bind:value={expDate} class="col-span-2 rounded bg-canvas border border-border p-2" />
 					<input type="text" required bind:value={expTitle} placeholder="Expense title" class="col-span-2 px-2.5 py-1.5 rounded-lg border border-border bg-canvas text-xs" />
-					<input type="text" required bind:value={expAmount} placeholder="Amount (₹)" class="px-2.5 py-1.5 rounded-lg border border-border bg-canvas text-xs" />
+					<input type="text" inputmode="decimal" pattern="[0-9]+([.][0-9][0-9]?)?" required bind:value={expAmount} placeholder="Amount (₹)" class="px-2.5 py-1.5 rounded-lg border border-border bg-canvas text-xs" />
 					<button type="submit" class="px-3 py-1.5 rounded-lg bg-ink text-canvas text-xs font-semibold inline-flex items-center justify-center gap-1">
 						<Plus size={13} />
 						Log
@@ -178,7 +195,7 @@
 					{#each expenses as exp}
 						<li class="py-2 flex justify-between gap-2">
 							<div>
-								<span class="font-semibold text-ink">{exp.title}</span>
+								<span class="font-semibold text-ink">{exp.category} · {exp.title}</span>
 								<span class="text-ink-muted ml-1.5">· {exp.expense_date}</span>
 							</div>
 							<span class="font-mono font-bold tabular-nums text-ink">{formatMoney(exp.amount_cents)}</span>

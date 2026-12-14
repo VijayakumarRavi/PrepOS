@@ -81,3 +81,64 @@ test('admin updates a customer phone and exports the selected directory safely',
 	const csv = await readFile(await file.path(),'utf8');
 	expect(csv).toContain('"\'=1+1","test@example.test","9876543210"');
 });
+
+test('public pages have unique metadata, canonical paths and a working icon', async ({page}) => {
+	await page.route('**/api/v1/menu', route=>route.fulfill({json:{categories:[],items:[]}}));
+	const titles = new Set<string>();
+	for(const path of ['/','/menu','/about']) {
+		await page.goto(path);
+		titles.add(await page.title());
+		await expect(page.locator('head meta[name=description]')).toHaveAttribute('content',/.{50,}/);
+		await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href','https://prepos.vjlab.dev'+path);
+		await expect(page.locator('h1')).toHaveCount(1);
+		await expect(page.locator('nav a[href="/#how"]')).toHaveCount(0);
+		await expect(page.locator('link[rel=icon]')).toHaveJSProperty('href',new URL('/favicon.svg',page.url()).href);
+	}
+	expect(titles.size).toBe(3);
+	for(const file of ['/favicon.svg','/robots.txt','/sitemap.xml']) expect((await page.request.get(file)).ok()).toBeTruthy();
+});
+
+test('filters combine, reset and update serving nutrition for options and extras', async ({page})=>{
+	const oats={id:'o',name:'Overnight oats',description:'Breakfast',category_name:'Oats',category_slug:'oats',is_available:true,is_veg:true,dietary_tags:['Veg'],
+		variants:[{id:'v',name:'Regular',price_direct_cents:19900,is_default:true,nutrition:[320,10,50,9]},
+			{id:'alt',name:'Oat milk',price_direct_cents:13900,nutrition:[280,8,48,6]}],
+		add_ons:[{id:'a',name:'Whey',price_cents:8900,is_available:true,nutrition:[120,22,3,2],group_name:'Boosters'}]};
+	await page.route('**/api/v1/menu',route=>route.fulfill({json:{kitchen:{name:'PrepOS',is_accepting_orders:true},categories:[],items:[oats,{...oats,id:'e',name:'Eggs',is_veg:false,dietary_tags:['Egg'],add_ons:[]}]}}));
+	await page.goto('/menu');
+	await page.getByLabel('Diet',{exact:true}).selectOption('Veg');
+	await page.getByLabel('Maximum price').fill('150');
+	await expect(page.locator('article')).toHaveCount(1);
+	await page.getByRole('button',{name:'Add',exact:true}).click();
+	await expect(page.getByText('280',{exact:true})).toBeVisible();
+	await page.getByLabel(/Whey/).check();
+	await expect(page.getByText('400',{exact:true})).toBeVisible();
+	await page.getByLabel('Close dish details').click();
+	await page.getByText('Reset filters').click();
+	await expect(page.locator('article')).toHaveCount(2);
+});
+
+test('bulk editor submits only selected prices and resets between option types', async ({page})=>{
+	const items = ['Oats','Pudding'].map((name,i)=>({
+		id:String(i),name,category_name:'Breakfast',description:'',dietary_tags:[],is_active:true,is_available:true,
+		variants:[{id:'v'+i,name:'Milk',price_direct_cents:19900,price_aggregator_cents:20900,is_default:true,recipe:[]}],
+		add_ons:[{id:'a'+i,name:'Whey',price_cents:8900}]
+	}));
+	await page.route('**/api/v1/profile', route=>route.fulfill({json:{id:'admin',role:'admin',full_name:'Admin'}}));
+	await page.route('**/api/v1/admin/menu',route=>route.fulfill({json:{items,categories:[]}}));
+	await page.route('**/api/v1/inventory',route=>route.fulfill({json:{ingredients:[],low_stock:[]}}));
+	await page.route('**/api/v1/kitchen/stream',route=>route.fulfill({status:204}));
+	await page.route('**/api/v1/kitchen/orders',route=>route.fulfill({json:{orders:[],batch_summary:[],settings:null}}));
+	await page.route('**/api/v1/admin/menu/bulk',route=>route.fulfill({json:{updated:2}}));
+	page.on('dialog', dialog=>dialog.accept());
+	await page.goto('/kitchen');
+	await page.getByRole('button',{name:/^Menu \d/}).click();
+	await page.getByText('Bulk edit variants and add-ons').click();
+	await page.getByText('Select all (2)').click();
+	await page.getByLabel('Price ₹',{exact:true}).fill('177');
+	const pending=page.waitForRequest('**/api/v1/admin/menu/bulk');
+	await page.getByText('Update 2 selected').click();
+	expect((await pending).postDataJSON()).toEqual({kind:'variant',changes:[{id:'v0',price:17700},{id:'v1',price:17700}]});
+	await page.getByLabel('Option type').selectOption('addon');
+	await expect(page.getByText('Update 0 selected')).toBeDisabled();
+	await expect(page.getByLabel('Price ₹',{exact:true})).toHaveValue('');
+});

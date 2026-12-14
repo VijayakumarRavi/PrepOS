@@ -37,7 +37,8 @@
 	let revErr = '';
 	let reportedIds: string[] = [];
 
-	$: signatureDishes = menuItems.filter((d) => d.is_available).slice(0, 4);
+	$: signatureDishes = menuItems.filter(d => d.is_available).filter((d,i,list) =>
+		list.findIndex(other => other.category_name === d.category_name) === i).slice(0, 4);
 
 	onMount(async () => {
 		const [menu, reviews] = await Promise.allSettled([
@@ -115,31 +116,28 @@
 </script>
 
 <svelte:head>
-	<meta name="description" content="Order freshly cooked meals from PrepOS in Bengaluru. Choose your dishes, pick delivery or pickup and follow your order from the kitchen." />
+	<script type="application/ld+json">{"@context":"https://schema.org","@type":"Restaurant","name":"PrepOS","url":"https://prepos.vjlab.dev/","hasMenu":"https://prepos.vjlab.dev/menu","image":"https://prepos.vjlab.dev/dishes/morning-glow-combo.webp","areaServed":"Bengaluru","servesCuisine":"Indian"}</script>
 </svelte:head>
 
 <section class="hero wrap">
 	<div class="intro">
 		<p class="location"><MapPin size={18} strokeWidth={1.8} /> Bengaluru, India</p>
-		<h1>Meals that<br />taste like <span>home.</span></h1>
-		<p class="lead">Freshly cooked Indian meals, packed in our kitchen and delivered to your door. Prefer to pick up? We’ll have it ready for you.</p>
+		<h1>Meals that<br />fit your <span>day.</span></h1>
+		<p class="lead">Start with fruit and nut overnight oats and fresh ABC juice. Come back for a paneer rice bowl, a crisp salad or a tangy chaat. Order for delivery or pickup in Bengaluru.</p>
 		<div class="actions">
 			<a class="primary" href="/menu">View menu <ArrowRight size={20} strokeWidth={1.8} /></a>
 			{#if $auth.user}
 				<a class="secondary" href="/orders">Track my orders</a>
 			{:else}
-				<a class="secondary" href="#how">How it works</a>
+				<a class="secondary" href="/about">About me</a>
 			{/if}
 		</div>
 	</div>
 	<img
 		class="meal"
-		src="/thali.webp"
-		srcset="/thali-small.webp 640w, /thali.webp 1254w"
-		sizes="(max-width: 760px) 90vw, (max-width: 1280px) 45vw, 572px"
-		width="1254" height="1254"
-		fetchpriority="high"
-		alt="Steel thali with chapatis, rice, paneer curry, dal, beetroot and cucumber raita"
+		src="/dishes/morning-glow-combo.webp"
+		width="960" height="800" fetchpriority="high"
+		alt="Morning Glow Combo with overnight oats, banana and apple, beetroot and carrot juice"
 	/>
 </section>
 
@@ -467,7 +465,7 @@
 		line-height: 1.7;
 	}
 	.meal {
-		justify-self: end;
+		justify-self: end; aspect-ratio: 6/5; height: auto; object-fit: cover; border-radius: 2rem;
 		width: min(100%, 572px);
 		filter: drop-shadow(0 16px 14px rgb(32 23 4 / 13%));
 	}

@@ -1,0 +1,135 @@
+-- Retail reference packs from BigBasket, 2026-12-14. Estimates, not stock receipts.
+-- Macros per 100 g/ml or per piece. Rice and pulses use dry weights.
+ALTER TABLE ingredients ADD COLUMN track_stock boolean NOT NULL DEFAULT true,
+ ADD COLUMN price_source text, ADD COLUMN nutrients float8[];
+INSERT INTO ingredients(name,category,purchase_unit,storage_unit,purchase_cost_cents,purchase_to_storage_ratio,storage_cost_per_unit_cents,track_stock,price_source,nutrients) VALUES
+('Rolled oats','Recipe','1000 g','g',16400,1000,16400.0/1000,false,'https://www.bigbasket.com/pd/208345/quaker-oats-breakfast-cereal-rich-in-protein-dietary-fibre-nutritious-easy-to-cook-1-kg-pouch/',ARRAY[379,13,68,7]::float8[]),
+('Toned milk','Recipe','1000 ml','ml',6100,1000,6100.0/1000,false,'https://www.bigbasket.com/pd/40160355/mother-dairy-toned-milk-1-l-pouch/',ARRAY[60,3,5,3]::float8[]),
+('Oat milk','Recipe','1000 ml','ml',29900,1000,29900.0/1000,false,'https://www.bigbasket.com/pd/40286218/plantaway-plant-based-oat-drink-unsweetened-free-from-dairy-lactose-transfat-gluten-preservatives-1-l/',ARRAY[46,1,7,1.5]::float8[]),
+('Almond milk','Recipe','1000 ml','ml',47500,1000,47500.0/1000,false,'https://www.bigbasket.com/pd/40119955/137-degree-milk-almond-unsweetened-1-l/',ARRAY[25,1,1,2]::float8[]),
+('Honey','Recipe','500 g','g',22080,500,22080.0/500,false,'https://www.bigbasket.com/pd/240122/dabur-100-pure-honey-worlds-no1-honey-brand-with-no-sugar-adulteration-500-g/',ARRAY[304,0,82,0]::float8[]),
+('Almonds','Recipe','500 g','g',78500,500,78500.0/500,false,'https://www.bigbasket.com/pd/40122511/regency-almonds-american-500-g/',ARRAY[579,21,22,50]::float8[]),
+('Cashews','Recipe','500 g','g',52900,500,52900.0/500,false,'https://www.bigbasket.com/pd/10000551/bb-popular-cashewkaju-whole-500-g/',ARRAY[553,18,30,44]::float8[]),
+('Banana','Recipe','1000 g','g',4500,1000,4500.0/1000,false,'https://www.bigbasket.com/pd/40084197/fresho-banana-robusta-direct-institutional-1-kg/',ARRAY[89,1,23,0.3]::float8[]),
+('Apple','Recipe','1000 g','g',18800,1000,18800.0/1000,false,'https://www.bigbasket.com/pd/30001645/fresho-apple-kashmir-1-kg/',ARRAY[52,0.3,14,0.2]::float8[]),
+('Granola','Recipe','500 g','g',43500,500,43500.0/500,false,'https://www.bigbasket.com/pd/40117769/sante-granola-with-nuts-500-g/',ARRAY[450,10,64,17]::float8[]),
+('Chia seeds','Recipe','200 g','g',14900,200,14900.0/200,false,'https://www.bigbasket.com/pd/800454411/nutraj-chia-seeds-200-g/',ARRAY[486,17,42,31]::float8[]),
+('Flax seeds','Recipe','200 g','g',7200,200,7200.0/200,false,'https://www.bigbasket.com/pd/40026605/bb-royal-seeds-flax-200-g/',ARRAY[534,18,29,42]::float8[]),
+('Pumpkin seeds','Recipe','200 g','g',19900,200,19900.0/200,false,'https://www.bigbasket.com/pd/40168542/bb-royal-organic-pumpkin-seeds-200-g/',ARRAY[559,30,11,49]::float8[]),
+('Sunflower seeds','Recipe','200 g','g',9300,200,9300.0/200,false,'https://www.bigbasket.com/pd/40351257/khetika-sunflower-seeds-200-g/',ARRAY[584,21,20,51]::float8[]),
+('Unsweetened peanut butter','Recipe','1000 g','g',24900,1000,24900.0/1000,false,'https://www.bigbasket.com/pd/40159678/disano-unsweetened-peanut-butter-100-natural-creamy-1-kg-jar/',ARRAY[588,25,20,50]::float8[]),
+('Cocoa powder','Recipe','100 g','g',39900,100,39900.0/100,false,'https://www.bigbasket.com/pd/40206252/bloom-cocoa-powder-100g/',ARRAY[228,20,58,14]::float8[]),
+('Chocolate whey protein','Recipe','1000 g','g',159900,1000,159900.0/1000,false,'https://www.bigbasket.com/pd/40338213/nakpro-impact-whey-protein-chocolate-flavour-1-kg/',ARRAY[390,70,15,6]::float8[]),
+('Egg','Recipe','12 pc','pc',11400,12,11400.0/12,false,'https://www.bigbasket.com/pd/40094114/cp-everyday-eggs-white-12-pcs/',ARRAY[72,6.3,0.4,4.8]::float8[]),
+('Papaya','Recipe','1000 g','g',6500,1000,6500.0/1000,false,'https://www.bigbasket.com/pd/40296057/fresho-papaya-1-kg/',ARRAY[43,0.5,11,0.3]::float8[]),
+('Guava','Recipe','1000 g','g',11100,1000,11100.0/1000,false,'https://www.bigbasket.com/pd/10000369/fresho-guava-1-kg/',ARRAY[68,2.6,14,1]::float8[]),
+('Chilli powder','Recipe','100 g','g',6400,100,6400.0/100,false,'https://www.bigbasket.com/pd/40297646/bharat-bazaar-red-chilli-powder-100-pure-no-added-colours-100-g/',ARRAY[282,14,50,14]::float8[]),
+('Salt','Recipe','1000 g','g',2800,1000,2800.0/1000,false,'https://www.bigbasket.com/pd/241600/tata-salt-iodized-1-kg-pouch/',ARRAY[0,0,0,0]::float8[]),
+('Black pepper','Recipe','100 g','g',18000,100,18000.0/100,false,'https://www.bigbasket.com/pd/40201361/safe-harvest-black-pepper-powder-100-g/',ARRAY[251,10,64,3]::float8[]),
+('Sunflower oil','Recipe','1000 ml','ml',17325,1000,17325.0/1000,false,'https://www.bigbasket.com/pd/40108746/samrat-refined-sunflower-oil-1-l-pouch/',ARRAY[810,0,0,90]::float8[]),
+('Onion','Recipe','1000 g','g',5400,1000,5400.0/1000,false,'https://www.bigbasket.com/pd/10000148/fresho-onion-1-kg/',ARRAY[40,1,9,0.1]::float8[]),
+('Tomato','Recipe','1000 g','g',3400,1000,3400.0/1000,false,'https://www.bigbasket.com/pd/10000203/fresho-tomato-local-1-kg/',ARRAY[18,1,4,0.2]::float8[]),
+('Garam masala','Recipe','100 g','g',8000,100,8000.0/100,false,'https://www.bigbasket.com/pd/284268/catch-garam-masala-100-g-carton/',ARRAY[350,12,55,12]::float8[]),
+('Processed cheese','Recipe','200 g','g',12100,200,12100.0/200,false,'https://www.bigbasket.com/pd/40003788/amul-processed-cheese-block-200-g-carton/',ARRAY[330,20,5,26]::float8[]),
+('Sweet corn','Recipe','500 g','g',8900,500,8900.0/500,false,'https://www.bigbasket.com/pd/40251515/fresho-frozen-sweet-corn-preservative-free-fresh-juicy-kernels-500-g-pouch/',ARRAY[86,3,19,1]::float8[]),
+('Basmati rice','Recipe','1000 g','g',9272,1000,9272.0/1000,false,'https://www.bigbasket.com/pd/414865/india-gate-regular-choice-basmati-rice-1-kg/',ARRAY[360,7,80,1]::float8[]),
+('Butter','Recipe','100 g','g',8000,100,8000.0/100,false,'https://www.bigbasket.com/pd/40161142/dinshaws-butter-100-g-carton/',ARRAY[717,1,0,81]::float8[]),
+('Carrot','Recipe','1000 g','g',4500,1000,4500.0/1000,false,'https://www.bigbasket.com/pd/10000381/fresho-carrot-red-1-kg/',ARRAY[41,1,10,0.2]::float8[]),
+('Green capsicum','Recipe','1000 g','g',6550,1000,6550.0/1000,false,'https://www.bigbasket.com/pd/10000067/fresho-capsicum-green-1-kg/',ARRAY[20,1,5,0.2]::float8[]),
+('Paneer','Recipe','200 g','g',9500,200,9500.0/200,false,'https://www.bigbasket.com/pd/40323012/namaste-india-paneer-200-g/',ARRAY[265,18,1,21]::float8[]),
+('Chicken breast','Recipe','500 g','g',18900,500,18900.0/500,false,'https://www.bigbasket.com/pd/10000900/fresho-chicken-breast-boneless-antibiotic-residue-free-4-5-pcs-500-g/',ARRAY[120,23,0,3]::float8[]),
+('Lettuce','Recipe','250 g','g',3900,250,3900.0/250,false,'https://www.bigbasket.com/pd/20000923/fresho-lettuce-green-1-pc/',ARRAY[15,1,3,0.2]::float8[]),
+('Cucumber','Recipe','1000 g','g',5600,1000,5600.0/1000,false,'https://www.bigbasket.com/pd/10000668/fresho-cucumber-english-1-kg/',ARRAY[15,0.7,4,0.1]::float8[]),
+('Rajma','Recipe','1000 g','g',14720,1000,14720.0/1000,false,'https://www.bigbasket.com/pd/40159930/super-saver-kashmiri-rajma-1-kg/',ARRAY[333,24,60,1]::float8[]),
+('Mixed herbs','Recipe','50 g','g',11640,50,11640.0/50,false,'https://www.bigbasket.com/pd/40198220/jk-italian-seasoning-mixed-herbs-crusher-50-g-glass-jar/',ARRAY[260,9,55,6]::float8[]),
+('Kala chana','Recipe','1000 g','g',19800,1000,19800.0/1000,false,'https://www.bigbasket.com/pd/40280687/dehaat-honest-farms-dehaat-honest-farms-unpolished-chana-1-kg/',ARRAY[360,20,61,6]::float8[]),
+('Kabuli chana','Recipe','1000 g','g',12750,1000,12750.0/1000,false,'https://www.bigbasket.com/pd/40159881/super-saver-kabuli-chana-1-kg/',ARRAY[364,19,61,6]::float8[]),
+('Coriander','Recipe','100 g','g',560,100,560.0/100,false,'https://www.bigbasket.com/pd/10000097/fresho-coriander-leaves-100-g/',ARRAY[23,2,4,0.5]::float8[]),
+('Lemon','Recipe','250 g','g',4900,250,4900.0/250,false,'https://www.bigbasket.com/pd/10000127/fresho-lemon-250-g/',ARRAY[29,1,9,0.3]::float8[]),
+('Chaat masala','Recipe','100 g','g',10000,100,10000.0/100,false,'https://www.bigbasket.com/pd/40001459/mtr-masala-chaat-masala-100-g-pouch/',ARRAY[184,6,35,2]::float8[]),
+('Sweet potato','Recipe','1000 g','g',6450,1000,6450.0/1000,false,'https://www.bigbasket.com/pd/10000193/fresho-sweet-potato-1-kg/',ARRAY[86,1.6,20,0.1]::float8[]),
+('Tamarind','Recipe','200 g','g',9700,200,9700.0/200,false,'https://www.bigbasket.com/pd/30001491/fresho-tamarind-sweet-200-g/',ARRAY[239,3,63,0.6]::float8[]),
+('Dates','Recipe','500 g','g',18525,500,18525.0/500,false,'https://www.bigbasket.com/pd/40310281/apis-classic-dates-500-g/',ARRAY[282,2,75,0.4]::float8[]),
+('Curd','Recipe','500 g','g',3400,500,3400.0/500,false,'https://www.bigbasket.com/pd/40149830/nandini-curd-500-ml-pouch/',ARRAY[61,3.5,5,3.3]::float8[]),
+('Pomegranate','Recipe','80 g','g',7200,80,7200.0/80,false,'https://www.bigbasket.com/pd/40119401/fresho-pomegranate-single-serve-peeled-80-g/',ARRAY[83,1.7,19,1]::float8[]),
+('Beetroot','Recipe','1000 g','g',3800,1000,3800.0/1000,false,'https://www.bigbasket.com/pd/10000045/fresho-beetroot-1-kg/',ARRAY[43,1.6,10,0.2]::float8[]),
+('Tea leaves','Recipe','250 g','g',15000,250,15000.0/250,false,'https://www.bigbasket.com/pd/40202880/cafe-niloufer-super-dust-tea-ctc-dust-refreshing-energetic-250-g/',ARRAY[0,0,0,0]::float8[]),
+('Raisins','Recipe','200 g','g',12000,200,12000.0/200,false,'https://www.bigbasket.com/pd/40293353/bb-super-saver-premium-raisinskishmish-indian-200-g/',ARRAY[299,3,79,0.5]::float8[]),
+('Water and ice','Recipe','1000 ml','ml',1600,1000,1600.0/1000,false,'https://www.bigbasket.com/pd/265875/bisleri-mineral-water-1-l-bottle/',ARRAY[0,0,0,0]::float8[]),
+('Egg white','Recipe','12 pc','pc',11400,12,11400.0/12,false,'https://www.bigbasket.com/pd/40094114/cp-everyday-eggs-white-12-pcs/',ARRAY[17,3.6,0.2,0.1]::float8[]);
+
+-- Estimated serving inputs. Review in Menu Editor before relying on margins.
+WITH portions(dish,variant,recipe) AS (VALUES
+('Sunrise Protein Platter','Regular Milk','{"Rolled oats": 55, "Toned milk": 120, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 10, "Pumpkin seeds": 5, "Sunflower seeds": 5, "Egg": 2, "Papaya": 70, "Guava": 50, "Pomegranate": 30}'::jsonb),
+('Sunrise Protein Platter','Oats Milk','{"Rolled oats": 55, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 10, "Pumpkin seeds": 5, "Sunflower seeds": 5, "Egg": 2, "Papaya": 70, "Guava": 50, "Pomegranate": 30, "Oat milk": 120}'::jsonb),
+('Sunrise Protein Platter','Almond Milk','{"Rolled oats": 55, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 10, "Pumpkin seeds": 5, "Sunflower seeds": 5, "Egg": 2, "Papaya": 70, "Guava": 50, "Pomegranate": 30, "Almond milk": 120}'::jsonb),
+('Morning Glow Combo','Regular Milk','{"Rolled oats": 55, "Toned milk": 120, "Honey": 10, "Banana": 40, "Apple": 185, "Almonds": 10, "Cashews": 10, "Granola": 10, "Pumpkin seeds": 5, "Sunflower seeds": 5, "Beetroot": 80, "Carrot": 120}'::jsonb),
+('Morning Glow Combo','Oats Milk','{"Rolled oats": 55, "Honey": 10, "Banana": 40, "Apple": 185, "Almonds": 10, "Cashews": 10, "Granola": 10, "Pumpkin seeds": 5, "Sunflower seeds": 5, "Oat milk": 120, "Beetroot": 80, "Carrot": 120}'::jsonb),
+('Morning Glow Combo','Almond Milk','{"Rolled oats": 55, "Honey": 10, "Banana": 40, "Apple": 185, "Almonds": 10, "Cashews": 10, "Granola": 10, "Pumpkin seeds": 5, "Sunflower seeds": 5, "Almond milk": 120, "Beetroot": 80, "Carrot": 120}'::jsonb),
+('Power Breakfast Combo','Regular Milk','{"Chia seeds": 35, "Toned milk": 360, "Honey": 10, "Banana": 140, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 20, "Chocolate whey protein": 30}'::jsonb),
+('Power Breakfast Combo','Oats Milk - China Pudding','{"Chia seeds": 35, "Honey": 10, "Banana": 140, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 20, "Oat milk": 140, "Toned milk": 220, "Chocolate whey protein": 30}'::jsonb),
+('Power Breakfast Combo','Almond Milk - Chia Pudding','{"Chia seeds": 35, "Honey": 10, "Banana": 140, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 20, "Almond milk": 140, "Toned milk": 220, "Chocolate whey protein": 30}'::jsonb),
+('Power Breakfast Combo','Oats Milk - Protein shake','{"Chia seeds": 35, "Toned milk": 140, "Honey": 10, "Banana": 140, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 20, "Chocolate whey protein": 30, "Oat milk": 220}'::jsonb),
+('Power Breakfast Combo','Almond Milk- Protein Shake','{"Chia seeds": 35, "Toned milk": 140, "Honey": 10, "Banana": 140, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 20, "Chocolate whey protein": 30, "Almond milk": 220}'::jsonb),
+('Orchard Fruit & Nut Overnight Oats','Regular Milk','{"Rolled oats": 55, "Toned milk": 120, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 10, "Pumpkin seeds": 5, "Sunflower seeds": 5}'::jsonb),
+('Orchard Fruit & Nut Overnight Oats','Oats Milk','{"Rolled oats": 55, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 10, "Pumpkin seeds": 5, "Sunflower seeds": 5, "Oat milk": 120}'::jsonb),
+('Orchard Fruit & Nut Overnight Oats','Almond Milk','{"Rolled oats": 55, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 10, "Pumpkin seeds": 5, "Sunflower seeds": 5, "Almond milk": 120}'::jsonb),
+('Peanut Butter & Banana Bliss Oats','Regular Milk','{"Rolled oats": 50, "Toned milk": 120, "Honey": 10, "Banana": 60, "Apple": 35, "Unsweetened peanut butter": 25}'::jsonb),
+('Peanut Butter & Banana Bliss Oats','Oats Milk','{"Rolled oats": 50, "Honey": 10, "Banana": 60, "Apple": 35, "Unsweetened peanut butter": 25, "Oat milk": 120}'::jsonb),
+('Peanut Butter & Banana Bliss Oats','Almond Milk','{"Rolled oats": 50, "Honey": 10, "Banana": 60, "Apple": 35, "Unsweetened peanut butter": 25, "Almond milk": 120}'::jsonb),
+('Dark Cocoa & Crunch Overnight Oats','Regular Milk','{"Rolled oats": 45, "Toned milk": 115, "Honey": 10, "Banana": 45, "Apple": 40, "Cocoa powder": 10, "Granola": 35}'::jsonb),
+('Dark Cocoa & Crunch Overnight Oats','Oats Milk','{"Rolled oats": 45, "Honey": 10, "Banana": 45, "Apple": 40, "Cocoa powder": 10, "Granola": 35, "Oat milk": 115}'::jsonb),
+('Dark Cocoa & Crunch Overnight Oats','Almond Milk','{"Rolled oats": 45, "Honey": 10, "Banana": 45, "Apple": 40, "Cocoa powder": 10, "Granola": 35, "Almond milk": 115}'::jsonb),
+('Classic Fruit & Nut Chia Pudding','Regular Milk','{"Chia seeds": 35, "Toned milk": 140, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 20}'::jsonb),
+('Classic Fruit & Nut Chia Pudding','Oats Milk','{"Chia seeds": 35, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 20, "Oat milk": 140}'::jsonb),
+('Classic Fruit & Nut Chia Pudding','Almond Milk','{"Chia seeds": 35, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 20, "Almond milk": 140}'::jsonb),
+('Double Dutch Chocolate Chia Pudding','Regular Milk','{"Chia seeds": 35, "Toned milk": 128, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 20, "Cocoa powder": 12}'::jsonb),
+('Double Dutch Chocolate Chia Pudding','Oats Milk','{"Chia seeds": 35, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 20, "Cocoa powder": 12, "Oat milk": 128}'::jsonb),
+('Double Dutch Chocolate Chia Pudding','Almond Milk','{"Chia seeds": 35, "Honey": 10, "Banana": 40, "Apple": 35, "Almonds": 10, "Cashews": 10, "Granola": 20, "Cocoa powder": 12, "Almond milk": 128}'::jsonb),
+('Mixed Fruit Bowl','Mixed Fruit Bowl','{"Apple": 70, "Banana": 60, "Papaya": 80, "Guava": 60, "Pomegranate": 30}'::jsonb),
+('Guava Crunch Bowl','Guava Crunch Bowl','{"Guava": 250, "Chilli powder": 1}'::jsonb),
+('Banana Bliss Bowl','Banana Bliss Bowl','{"Chia seeds": 4, "Flax seeds": 4, "Pumpkin seeds": 4, "Sunflower seeds": 4, "Banana": 234}'::jsonb),
+('Papaya & Superseed Bowl','Papaya & Superseed Bowl','{"Chia seeds": 4, "Flax seeds": 4, "Pumpkin seeds": 4, "Sunflower seeds": 4, "Papaya": 234}'::jsonb),
+('Triple Egg White Protein Omelette','Triple Egg White Protein Omelette','{"Salt": 1, "Black pepper": 0.5, "Sunflower oil": 4, "Egg white": 3}'::jsonb),
+('Double Egg Masala Omelette','Double Egg Masala Omelette','{"Salt": 1, "Black pepper": 0.5, "Sunflower oil": 4, "Egg": 2, "Onion": 25, "Tomato": 25, "Garam masala": 2}'::jsonb),
+('Cheesy Double Egg Omelette','Cheesy Double Egg Omelette','{"Salt": 1, "Black pepper": 0.5, "Sunflower oil": 4, "Egg": 2, "Processed cheese": 30, "Garam masala": 1}'::jsonb),
+('Creamy Garden Egg Bowl','Creamy Garden Egg Bowl','{"Basmati rice": 50, "Sweet corn": 25, "Carrot": 20, "Green capsicum": 20, "Processed cheese": 12, "Toned milk": 35, "Butter": 5, "Salt": 1, "Black pepper": 0.5, "Mixed herbs": 1, "Egg": 2}'::jsonb),
+('Creamy Garden Paneer Bowl','Creamy Garden Paneer Bowl','{"Basmati rice": 50, "Sweet corn": 25, "Carrot": 20, "Green capsicum": 20, "Processed cheese": 12, "Toned milk": 35, "Butter": 5, "Salt": 1, "Black pepper": 0.5, "Mixed herbs": 1, "Paneer": 90}'::jsonb),
+('Creamy Garden Chicken Bowl','Creamy Garden Chicken Bowl','{"Basmati rice": 50, "Sweet corn": 25, "Carrot": 20, "Green capsicum": 20, "Processed cheese": 12, "Toned milk": 35, "Butter": 5, "Salt": 1, "Black pepper": 0.5, "Mixed herbs": 1, "Chicken breast": 115}'::jsonb),
+('Spiced Paneer Macro Salad','Spiced Paneer Macro Salad','{"Lettuce": 55, "Cucumber": 55, "Tomato": 45, "Carrot": 30, "Green capsicum": 30, "Lemon": 12, "Black pepper": 1, "Salt": 1, "Mixed herbs": 1, "Paneer": 85, "Rajma": 20}'::jsonb),
+('Farmhouse Egg Power Salad','Farmhouse Egg Power Salad','{"Lettuce": 55, "Cucumber": 55, "Tomato": 45, "Carrot": 30, "Green capsicum": 30, "Lemon": 12, "Black pepper": 1, "Salt": 1, "Mixed herbs": 1, "Egg": 2, "Rajma": 15}'::jsonb),
+('Artisan Chicken Fuel Salad','Artisan Chicken Fuel Salad','{"Lettuce": 55, "Cucumber": 55, "Tomato": 45, "Carrot": 30, "Green capsicum": 30, "Lemon": 12, "Black pepper": 1, "Salt": 1, "Mixed herbs": 1, "Chicken breast": 150}'::jsonb),
+('Desi Kaala Power Chana Chaat','Desi Kaala Power Chana Chaat','{"Onion": 30, "Tomato": 35, "Coriander": 5, "Chaat masala": 3, "Lemon": 12, "Kala chana": 90}'::jsonb),
+('Classic Chana Fiesta','Classic Chana Fiesta','{"Onion": 30, "Tomato": 35, "Coriander": 5, "Chaat masala": 3, "Lemon": 12, "Kabuli chana": 90}'::jsonb),
+('Zesty Corn Fiesta','Zesty Corn Fiesta','{"Onion": 30, "Tomato": 35, "Coriander": 5, "Chaat masala": 3, "Lemon": 12, "Sweet corn": 160, "Cucumber": 45, "Salt": 1, "Black pepper": 1}'::jsonb),
+('Sweet Potato Chaat','Sweet Potato Chaat','{"Sweet potato": 145, "Onion": 20, "Tomato": 25, "Chaat masala": 3, "Tamarind": 8, "Dates": 10, "Curd": 25, "Pomegranate": 14}'::jsonb),
+('Buttermilk','Buttermilk','{"Curd": 100, "Water and ice": 200}'::jsonb),
+('Healthy Abc Juice','Healthy Abc Juice','{"Apple": 150, "Beetroot": 80, "Carrot": 120}'::jsonb),
+('Iced Lemon Tea','Iced Lemon Tea','{"Tea leaves": 3, "Lemon": 25, "Water and ice": 325}'::jsonb),
+('Iced Honey Lemonade','Iced Honey Lemonade','{"Lemon": 40, "Honey": 20, "Water and ice": 300}'::jsonb),
+('Dry fruits shake','Dry fruits shake','{"Toned milk": 220, "Dates": 25, "Raisins": 15, "Almonds": 15, "Cashews": 15}'::jsonb),
+('Date Milkshake','Date Milkshake','{"Toned milk": 210, "Dates": 40}'::jsonb),
+('Choco-nana muscle Fuel','Choco-nana muscle Fuel','{"Toned milk": 220, "Chocolate whey protein": 30, "Banana": 100}'::jsonb),
+('Oats Banana Smoothie','Regular Milk','{"Banana": 90, "Rolled oats": 25, "Toned milk": 225, "Chia seeds": 10}'::jsonb),
+('Oats Banana Smoothie','Oats Milk','{"Banana": 90, "Rolled oats": 25, "Chia seeds": 10, "Oat milk": 225}'::jsonb),
+('Oats Banana Smoothie','Almond Milk','{"Banana": 90, "Rolled oats": 25, "Chia seeds": 10, "Almond milk": 225}'::jsonb)
+)
+INSERT INTO variant_recipes(variant_id,ingredient_id,quantity_required)
+SELECT v.id,i.id,line.value::float8 FROM portions p
+JOIN menu_items m ON m.name=p.dish AND m.bundled_image IS NOT NULL
+JOIN menu_variants v ON v.menu_item_id=m.id AND v.name=p.variant
+CROSS JOIN LATERAL jsonb_each_text(p.recipe) line
+JOIN ingredients i ON i.name=line.key;
+
+UPDATE menu_addons a SET ingredient_id=i.id,quantity_required=x.qty,
+ calculated_cogs_cents=round((i.storage_cost_per_unit_cents*x.qty)::numeric)
+FROM (VALUES ('Unsweetened Peanut Butter','Unsweetened peanut butter',20),
+ ('Chocolate Whey Protein','Chocolate whey protein',30),('Extra Egg - 50g','Egg',1),
+ ('Extra Paneer - 50g','Paneer',50),('Extra Chicken - 50g','Chicken breast',50)) x(addon,ingredient,qty)
+JOIN ingredients i ON i.name=x.ingredient
+WHERE a.name=x.addon AND a.group_name IN ('Boosters','Protein Power-Up') AND a.ingredient_id IS NULL;
+
+UPDATE menu_variants v SET calculated_cogs_cents=(
+ SELECT round(sum(i.storage_cost_per_unit_cents*r.quantity_required)::numeric)
+ FROM variant_recipes r JOIN ingredients i ON i.id=r.ingredient_id WHERE r.variant_id=v.id)
+WHERE EXISTS (SELECT FROM variant_recipes r WHERE r.variant_id=v.id);

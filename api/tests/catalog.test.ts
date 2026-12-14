@@ -136,8 +136,8 @@ test('analytics count cancelled orders separately and apply expenses in kitchen 
     ),
   );
   await db.query(
-    `INSERT INTO orders(order_number,customer_name,status,total_cents,net_payout_cents,total_cogs_cents,net_profit_cents)
-    VALUES ($1,'Test','delivered',5000,4200,1700,2500), ($2,'Test','cancelled',6000,6000,2000,4000)`,
+    `INSERT INTO orders(order_number,customer_name,status,subtotal_cents,total_cents,net_payout_cents,total_cogs_cents,net_profit_cents)
+    VALUES ($1,'Test','delivered',5000,5000,4200,1700,2500), ($2,'Test','cancelled',6000,6000,6000,2000,4000)`,
     [suffix, 'cancelled-' + suffix],
   );
   const result = await request(report, 'admin');
@@ -148,6 +148,8 @@ test('analytics count cancelled orders separately and apply expenses in kitchen 
   assert.equal(after.gross_sales_cents - before.gross_sales_cents, 5000);
   assert.equal(after.true_net_profit_cents - before.true_net_profit_cents, 1700);
   assert.equal(after.daily_series.at(-1)?.date, today);
+  assert.equal(after.expense_groups.find(g => g.category === 'Supplies')?.amount,800);
+  assert.equal(after.cogs_pct,34);
   await db.query('DELETE FROM orders WHERE order_number IN ($1,$2)', [suffix, 'cancelled-' + suffix]);
   await db.query('DELETE FROM expenses WHERE id=$1', [record.id]);
 });
@@ -185,4 +187,29 @@ test('Balanced Bites catalogue retains workbook variants, photos and modifier as
       ?.price_direct_cents,
     13900,
   );
+});
+
+test('all retail recipes have costs and nutrients, and bulk updates are atomic and admin-only', async () => {
+  const path = '/api/v1/admin/menu/bulk';
+  const {items} = await (await request(adminMenu,'admin')).json<{items:MenuItem[]}>();
+  const recipes = items.filter(d => d.image_url?.startsWith('/dishes/'));
+  const variants = recipes.flatMap(d=>d.variants);
+  const addons = recipes.flatMap(d=>d.add_ons);
+  for (const v of [...variants,...addons]) {
+    assert.ok(v.nutrition && v.nutrition.length===4 && v.nutrition[0]>0);
+    assert.ok(Number(v.calculated_cogs_cents)>0);
+  }
+  for(const kind of ['variant','addon']){
+    const options = (kind==='variant'?variants:addons).slice(0,2);
+    const changes=options.map(x=>({id:x.id, price:12345}));
+    const body={kind,changes};
+    assert.equal((await request(path,'kitchen_staff','PATCH',body)).status,403);
+    assert.equal((await request(path,'admin','PATCH',{kind,changes:[changes[0],{id:crypto.randomUUID(),price:1}]})).status,409);
+    const table=kind==='variant'?'menu_variants':'menu_addons';
+    const field=kind==='variant'?'price_direct_cents':'price_cents';
+    const read=async()=> (await db.query('SELECT '+field+' AS price FROM '+table+' WHERE id=ANY($1::uuid[])',[changes.map(x=>x.id)])).rows.map(r=>Number(r.price));
+    assert.ok(!(await read()).includes(12345));
+    assert.equal((await request(path,'admin','PATCH',body)).status,200);
+    assert.deepEqual(await read(),[12345,12345]);
+  }
 });

@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /kitchen
+Disallow: /orders
+Disallow: /profile
+Disallow: /auth/
+Sitemap: https://prepos.vjlab.dev/sitemap.xml

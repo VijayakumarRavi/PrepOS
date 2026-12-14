@@ -24,7 +24,7 @@ const stockChange = z.object({
   notes: z.string().trim().default(''),
 });
 
-type Ingredient = z.infer<typeof ingredient> & { id: string; storage_cost_per_unit_cents: number };
+type Ingredient = z.infer<typeof ingredient> & { track_stock: boolean; id: string; storage_cost_per_unit_cents: number };
 
 // Hold this transaction lock across stock, cost and availability changes, including checkout.
 export async function lockMenu(db: Client) {
@@ -54,7 +54,7 @@ export async function syncMenu(db: Client, ids: string[]) {
     `WITH addon_state AS (
         SELECT a.id,
                COALESCE(ROUND((a.quantity_required * i.storage_cost_per_unit_cents)::numeric)::bigint, 0) AS cogs,
-               COALESCE(i.is_available AND i.current_stock + 1e-6 >= a.quantity_required,
+               COALESCE(i.is_available AND (NOT i.track_stock OR i.current_stock + 1e-6 >= a.quantity_required),
                         a.ingredient_id IS NULL) AS available
         FROM menu_addons a
         LEFT JOIN ingredients i ON i.id = a.ingredient_id
@@ -73,7 +73,7 @@ export async function syncMenu(db: Client, ids: string[]) {
                COALESCE(ROUND(SUM(r.quantity_required * i.storage_cost_per_unit_cents)::numeric)::bigint, 0) AS cogs,
                MIN(i.name) FILTER (
                    WHERE r.is_essential
-                     AND (NOT i.is_available OR i.current_stock + 1e-6 < r.quantity_required)
+                     AND (NOT i.is_available OR (i.track_stock AND i.current_stock + 1e-6 < r.quantity_required))
                ) AS missing_ingredient
         FROM menu_variants v
         LEFT JOIN variant_recipes r ON r.variant_id = v.id
@@ -148,7 +148,7 @@ export function inventory(app: App) {
       'SELECT * FROM ingredients ORDER BY category, name',
     );
     const low_stock = ingredients
-      .filter((i) => !i.is_available || i.current_stock <= i.low_stock_threshold)
+      .filter((i) => !i.is_available || (i.track_stock && i.current_stock <= i.low_stock_threshold))
       .sort((a, b) => a.current_stock - b.current_stock);
     return c.json({ ingredients, low_stock });
   });
@@ -206,7 +206,7 @@ export function inventory(app: App) {
           `UPDATE ingredients SET
         name=$1, category=$2, item_type=$3, purchase_unit=$4, storage_unit=$5,
         purchase_cost_cents=$6, purchase_to_storage_ratio=$7, storage_cost_per_unit_cents=$8,
-        current_stock=$9, low_stock_threshold=$10, is_available=$11, updated_at=NOW()
+        track_stock=track_stock OR $9::float8>0, current_stock=$9, low_stock_threshold=$10, is_available=$11, updated_at=NOW()
         WHERE id=$12 RETURNING *`,
           [...values({ ...current, ...body }), id],
         );
@@ -233,7 +233,7 @@ export function inventory(app: App) {
           rows: [updated],
         } = await db.query<Ingredient>(
           `UPDATE ingredients SET
-        current_stock=$1, updated_at=NOW() WHERE id=$2 RETURNING *`,
+        track_stock=track_stock OR $1::float8>0, current_stock=$1, updated_at=NOW() WHERE id=$2 RETURNING *`,
           [stock, id],
         );
         await record(db, user.id, updated, transaction_type, stock - current.current_stock, notes);

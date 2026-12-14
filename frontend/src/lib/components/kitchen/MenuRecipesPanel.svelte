@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
 	import { apiFetch, ApiError, formatMoney } from '$lib/api';
+	import BulkEditor from './BulkEditor.svelte';
 	import MenuItemDrawer from '$lib/components/kitchen/MenuItemDrawer.svelte';
 	import type { Ingredient, MenuCategory, MenuItem } from '$lib/types';
 	import { Edit3, ImagePlus, Plus, Search, UtensilsCrossed } from 'lucide-svelte';
@@ -36,7 +37,9 @@
 		return (
 			item.name.toLowerCase().includes(q) ||
 			item.description.toLowerCase().includes(q) ||
-			item.category_name.toLowerCase().includes(q)
+			item.category_name.toLowerCase().includes(q) ||
+			item.variants.some(v=>v.recipe?.some(r=>r.ingredient_name.toLowerCase().includes(q))) ||
+			item.add_ons.some(a=>a.name.toLowerCase().includes(q))
 		);
 	});
 
@@ -112,6 +115,7 @@
 </script>
 
 <div class="space-y-4">
+	<BulkEditor {items} on:refresh />
 	<!-- Top Toolbar -->
 	<div class="bg-surface border border-border rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
 		<div class="relative flex-1 min-w-[220px] max-w-md">
@@ -275,7 +279,7 @@
 											<span> | customisable</span>
 										{/if}
 										<span> · {item.prep_time_minutes}m prep</span>
-										<span> · COGS {formatMoney(cogs)}</span>
+										<span> · COGS {formatMoney(cogs)} {base?.price_direct_cents ? (100*cogs/base.price_direct_cents).toFixed(1)+"%" : ""}</span>
 										<span class="text-basil font-medium"> ({margin}% GM)</span>
 									</p>
 								</div>

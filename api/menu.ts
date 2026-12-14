@@ -60,7 +60,14 @@ async function items(db: Client, admin: boolean, id?: string) {
       ARRAY(
         SELECT jsonb_build_object('id',v.id, 'menu_item_id',v.menu_item_id, 'name',v.name,
           'price_direct_cents',v.price_direct_cents, 'price_aggregator_cents',v.price_aggregator_cents,
-          'is_default',v.is_default)
+          'is_default',v.is_default,
+          'ingredients',ARRAY(SELECT i.name FROM variant_recipes r JOIN ingredients i ON i.id=r.ingredient_id
+            WHERE r.variant_id=v.id AND i.item_type='ingredient' ORDER BY r.quantity_required DESC,i.name),
+          'nutrition', (SELECT CASE WHEN bool_and(i.nutrients IS NOT NULL) THEN
+            ARRAY[sum(i.nutrients[1]*portion),sum(i.nutrients[2]*portion),sum(i.nutrients[3]*portion),sum(i.nutrients[4]*portion)] END
+            FROM variant_recipes r JOIN ingredients i ON i.id=r.ingredient_id
+            CROSS JOIN LATERAL (SELECT r.quantity_required / CASE WHEN i.storage_unit='pc' THEN 1 ELSE 100 END AS portion) p
+            WHERE r.variant_id=v.id AND i.item_type='ingredient'))
           || CASE WHEN $1 THEN jsonb_build_object('calculated_cogs_cents',v.calculated_cogs_cents,
             'recipe', ARRAY(
               SELECT jsonb_build_object('ingredient_id',r.ingredient_id, 'ingredient_name',i.name,
@@ -73,6 +80,9 @@ async function items(db: Client, admin: boolean, id?: string) {
       ) AS variants,
       ARRAY(
         SELECT jsonb_build_object('id',a.id, 'menu_item_id',a.menu_item_id, 'name',a.name,
+          'nutrition',(SELECT CASE WHEN i.nutrients IS NOT NULL THEN
+            ARRAY(SELECT n*a.quantity_required / CASE WHEN i.storage_unit='pc' THEN 1 ELSE 100 END FROM unnest(i.nutrients) n)
+            END FROM ingredients i WHERE i.id=a.ingredient_id),
           'group_name',a.group_name, 'price_cents',a.price_cents, 'is_available',a.is_available,
           'ingredient_id',a.ingredient_id, 'quantity_required',a.quantity_required)
           || CASE WHEN $1 THEN jsonb_build_object('calculated_cogs_cents',a.calculated_cogs_cents)
@@ -198,6 +208,31 @@ export function menu(app: App) {
     return c.json(row, 201);
   });
   app.post('/api/v1/admin/menu', async (c) => c.json(await save(c.var.db, await input(c, createDish)), 201));
+  app.patch('/api/v1/admin/menu/bulk', async (c) => {
+    const price = z.int().min(0).max(100000000);
+    const change = z.strictObject({ id: z.uuid(), name: name.max(150).optional(), price: price.optional(),
+      aggregator: price.optional(), group: name.max(80).optional() });
+    const { kind, changes } = await input(c, z.strictObject({
+      kind: z.enum(['variant','addon']), changes: z.array(change).min(1).max(500)
+    }));
+    const variant = kind === 'variant';
+    if (changes.some(x => (variant ? x.group !== undefined : x.aggregator !== undefined) || Object.keys(x).length < 2))
+      fail(400, 'Invalid changes');
+    const db = c.var.db;
+    return transaction(db, async () => {
+      await lockMenu(db);
+      const target = variant ? 'menu_variants' : 'menu_addons';
+      const fields = variant
+        ? 'price_direct_cents=coalesce(x.price,t.price_direct_cents), price_aggregator_cents=coalesce(x.aggregator,t.price_aggregator_cents)'
+        : 'price_cents=coalesce(x.price,t.price_cents), group_name=coalesce(x."group",t.group_name)';
+      const result = await db.query(
+        `UPDATE ${target} t SET name=coalesce(x.name,t.name), ${fields}
+         FROM jsonb_to_recordset($1) AS x(id uuid,name text,price bigint,aggregator bigint,"group" text)
+         WHERE t.id=x.id`, [JSON.stringify(changes)]);
+      if (result.rowCount !== changes.length) fail(409,'Selection changed. Refresh and try again.');
+      return c.json({updated:result.rowCount});
+    });
+  });
   app.patch('/api/v1/admin/menu/:id', async (c) => {
     const id = z.uuid().parse(c.req.param('id'));
     return c.json(await save(c.var.db, await input(c, dish.partial()), id));

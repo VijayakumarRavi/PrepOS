@@ -38,7 +38,31 @@
 	// Storefront filters
 	let selectedCategory = 'all';
 	let searchQuery = '';
-	let vegOnly = false;
+	let diet = '';
+	let option = '';
+	let addonGroup = '';
+	let availableOnly = false;
+	let customizable = false;
+	let priceLimit: number | undefined;
+	let sort = '';
+	$: tags = [...new Set(items.flatMap(i => i.dietary_tags))].filter(t => !['Veg','Egg','Non-Veg','high_protein'].includes(t));
+	$: options = [...new Set(items.flatMap(i => i.variants.length > 1 ? i.variants.map(v => v.name) : []))];
+	$: groups = [...new Set(items.flatMap(i => i.add_ons.map(a=>a.group_name || 'Other')))];
+	function clearFilters() {
+		diet = option = addonGroup = searchQuery = sort = '';
+		selectedCategory = 'all';
+		highProteinOnly = availableOnly = customizable = false;
+		priceLimit = undefined;
+	}
+	function lowest(item: MenuItem) {
+		return Math.min(...item.variants.filter(v => !option || v.name === option).map(v=>v.price_direct_cents));
+	}
+	function macros(variant: MenuVariant | undefined, extras: MenuAddon[]) {
+		if (!variant?.nutrition || extras.some(a => !a.nutrition)) return null;
+		return variant.nutrition.map((n,i) => Math.round(n + extras.reduce((sum,a)=>sum+a.nutrition![i],0)));
+	}
+	$: chosen = customizingItem?.variants.find(v=>v.id===selectedVariantId);
+	$: nutrition = macros(chosen, customizingItem?.add_ons.filter(a=>selectedAddonIds.includes(a.id)) ?? []);
 	let highProteinOnly = false;
 
 	// Customization modal
@@ -139,20 +163,27 @@
 
 	$: filteredItems = items.filter((item) => {
 		if (selectedCategory !== 'all' && item.category_slug !== selectedCategory) return false;
-		if (vegOnly && !item.is_veg) return false;
-		if (highProteinOnly && !item.dietary_tags.includes('high_protein')) return false;
+		if (diet === 'Veg' ? !item.is_veg : diet === 'Non-Veg' ? item.is_veg : diet && !item.dietary_tags.includes(diet)) return false;
+		if (availableOnly && !item.is_available) return false;
+		if (customizable && item.variants.length < 2 && !item.add_ons.some(a=>a.is_available)) return false;
+		if (option && !item.variants.some(v=>v.name===option)) return false;
+		if (addonGroup && !item.add_ons.some(a=>a.is_available && (a.group_name || 'Other')===addonGroup)) return false;
+		if (priceLimit != null && lowest(item) > priceLimit*100) return false;
+		if (highProteinOnly && !item.dietary_tags.includes('high_protein') && !item.variants.some(v=>(v.nutrition?.[1] ?? 0)>=20)) return false;
 		if (searchQuery.trim()) {
 			const q = searchQuery.trim().toLowerCase();
 			if (
 				!item.name.toLowerCase().includes(q) &&
 				!item.description.toLowerCase().includes(q) &&
-				!item.category_name.toLowerCase().includes(q)
+				!item.category_name.toLowerCase().includes(q) &&
+				!item.variants.some(v=>[v.name,...(v.ingredients ?? [])].join(' ').toLowerCase().includes(q)) &&
+				!item.add_ons.some(a=>a.name.toLowerCase().includes(q))
 			) {
 				return false;
 			}
 		}
 		return true;
-	});
+	}).sort((a,b)=> sort==='name' ? a.name.localeCompare(b.name) : sort ? (lowest(a)-lowest(b))*(sort==='asc'?1:-1) : 0);
 
 	$: packagingFee = kitchen?.packaging_fee_cents ?? 0;
 	$: deliveryFee = fulfillmentType === 'delivery' ? (kitchen?.delivery_fee_cents ?? 0) : 0;
@@ -167,7 +198,9 @@
 	function openDetailsModal(item: MenuItem) {
 		if (!item.is_available) return;
 		customizingItem = item;
-		selectedVariantId = defaultVariant(item)?.id ?? '';
+		selectedVariantId = item.variants.find(v=>v.name === option)?.id ??
+			(priceLimit != null && defaultVariant(item).price_direct_cents > priceLimit*100
+				? item.variants.find(v=>v.price_direct_cents <= priceLimit!*100)?.id : defaultVariant(item)?.id) ?? '';
 		selectedAddonIds = [];
 	}
 
@@ -357,7 +390,7 @@
 
 		<!-- Categories & Dietary Pills -->
 		<div class="mt-4 pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3">
-			<div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+			<div class="flex items-center gap-1.5 flex-wrap pb-1">
 				<button
 					type="button"
 					on:click={() => (selectedCategory = 'all')}
@@ -380,30 +413,22 @@
 				{/each}
 			</div>
 
-			<div class="flex items-center gap-2">
-				<span class="text-xs text-ink-muted inline-flex items-center gap-1 mr-1">
-					<SlidersHorizontal size={13} strokeWidth={1.5} />
-					Filters
-				</span>
-				<button
-					type="button"
-					on:click={() => (vegOnly = !vegOnly)}
-					class="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors {vegOnly
-						? 'bg-basil-soft text-basil'
-						: 'bg-subtle text-ink-secondary hover:text-ink'}"
-				>
-					<span class="veg-mark"></span>
-					Pure Veg
-				</button>
-				<button
-					type="button"
-					on:click={() => (highProteinOnly = !highProteinOnly)}
-					class="px-2.5 py-1 rounded-lg text-xs font-medium transition-colors {highProteinOnly
-						? 'bg-ember-soft text-ember'
-						: 'bg-subtle text-ink-secondary hover:text-ink'}"
-				>
-					High Protein
-				</button>
+			<div class="filters flex items-center flex-wrap gap-2 text-xs w-full">
+				<span class="inline-flex gap-1"><SlidersHorizontal size={14}/> Filters</span>
+				<select aria-label="Diet" bind:value={diet}>
+					<option value="">All diets</option><option value="Veg">Pure Veg</option>
+					<option value="Egg">Egg</option><option value="Non-Veg">Non-veg including egg</option>
+					{#each tags as tag}<option value={tag}>{tag.replaceAll('_',' ')}</option>{/each}
+				</select>
+				{#if options.length}<select aria-label="Variant" bind:value={option}><option value="">All variants</option>{#each options as v}<option>{v}</option>{/each}</select>{/if}
+				{#if groups.length}<select aria-label="Add-on group" bind:value={addonGroup}><option value="">All add-ons</option>{#each groups as g}<option>{g}</option>{/each}</select>{/if}
+				<input class="w-28" type="number" min="0" placeholder="Max ₹" aria-label="Maximum price" bind:value={priceLimit}/>
+				<select aria-label="Sort menu" bind:value={sort}><option value="">Menu order</option><option value="asc">Lowest price</option><option value="desc">Highest price</option><option value="name">Name A–Z</option></select>
+				<button aria-pressed={highProteinOnly} on:click={()=>highProteinOnly=!highProteinOnly}>High Protein</button>
+				<button aria-pressed={availableOnly} on:click={()=>availableOnly=!availableOnly}>Available</button>
+				<button aria-pressed={customizable} on:click={()=>customizable=!customizable}>Customizable</button>
+				<button on:click={clearFilters}>Reset filters</button>
+				<span role="status">{filteredItems.length} dishes</span>
 			</div>
 		</div>
 	</section>
@@ -435,7 +460,7 @@
 				{:else}
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						{#each filteredItems as item (item.id)}
-							{@const baseVariant = defaultVariant(item)}
+							{@const baseVariant = item.variants.find(v=>v.name===option) ?? defaultVariant(item)}
 							<article class="kitchen-ticket p-4 flex flex-col justify-between gap-4 {!item.is_available ? 'opacity-60' : ''}">
 								<div class="flex items-start justify-between gap-3">
 									<div class="flex-1 min-w-0">
@@ -453,7 +478,7 @@
 											class="text-left group"
 										>
 											<h2 class="text-base font-semibold text-ink leading-snug group-hover:text-ember transition-colors">{item.name}</h2>
-											<p class="mt-1 text-[11px] text-ink-muted">Tap for ingredients &amp; description</p>
+											<p class="mt-1 text-[11px] text-ink-muted">Ingredients &amp; nutrition</p>
 										</button>
 									</div>
 
@@ -469,7 +494,7 @@
 								<div class="flex items-center justify-between gap-2 pt-1">
 									<div>
 										<span class="text-base font-semibold text-ink tabular-nums">
-											{baseVariant ? formatMoney(baseVariant.price_direct_cents) : '—'}
+											{item.variants.length>1 && !option ? 'From ' : ''}{baseVariant ? formatMoney(lowest(item)) : '—'}
 										</span>
 										{#if item.variants.length > 1 || item.add_ons.length > 0}
 											<span class="block text-[11px] text-ink-muted">Customizable</span>
@@ -742,6 +767,18 @@
 			</div>
 
 			<div class="mt-4 space-y-4">
+				<section class="rounded-xl bg-subtle p-3 text-sm space-y-2">
+					<h4 class="font-semibold">Nutritional info per serving</h4>
+					{#if nutrition}
+						<div class="grid grid-cols-4 gap-1 text-center">
+							{#each ['kcal','Protein','Carbs','Fat'] as label,i}
+								<div><strong>{nutrition[i]}{i ? ' g' : ''}</strong><br/>{label}</div>
+							{/each}
+						</div>
+						<p class="text-xs">Estimated for your selection, including extras. Actual portions may vary.</p>
+					{:else}<p>Nutrition unavailable for this selection.</p>{/if}
+					{#if chosen?.ingredients?.length}<p class="text-xs">Estimated ingredients · {chosen.ingredients.join(', ')}. Check with the kitchen about allergies.</p>{/if}
+				</section>
 				<div>
 					<p class="text-xs font-semibold text-ink-muted mb-2">Choose an option</p>
 					<div class="space-y-2">
@@ -792,3 +829,8 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	.filters select,.filters button,.filters input { background:var(--color-subtle); padding:.55rem .7rem; border-radius:.6rem; max-width:min(100%,13rem); }
+	.filters button[aria-pressed=true] { background:var(--color-ink); color:var(--color-canvas); }
+</style>

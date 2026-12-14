@@ -28,7 +28,14 @@
 		auth.refresh();
 	});
 
-	$: currentPath = $page.url.pathname;
+	$: currentPath = $page.url.pathname.replace(/\/$/, '') || '/';
+	const pages: Record<string, [string,string]> = {
+		'/': ['PrepOS | Breakfast and rice bowls in Bengaluru', 'Order overnight oats, fruit bowls, salads and rice bowls from PrepOS in Bengaluru for delivery or pickup.'],
+		'/menu': ['Menu and prices | PrepOS Bengaluru', 'Browse breakfast combos, omelettes, chaats, juices and bowls. Pick a portion and customise your order for pickup or delivery.'],
+		'/about': ['About me | PrepOS Bengaluru', 'Meet the Bengaluru kitchen behind PrepOS and explore breakfast favourites, lunch bowls and afternoon snacks.']
+	};
+	$: seo = pages[currentPath];
+	$: canonical = 'https://prepos.vjlab.dev' + currentPath;
 	$: isKitchenRole = $auth.user?.role === 'admin' || $auth.user?.role === 'kitchen_staff';
 
 	// Keep Customer Storefront and Kitchen/Owner Partner Portal strictly separated
@@ -56,7 +63,17 @@
 </script>
 
 <svelte:head>
-	<title>{currentPath === '/' ? 'PrepOS · Homestyle meals in Bengaluru' : 'PrepOS — Cloud Kitchen'}</title>
+	<title>{seo?.[0] ?? 'PrepOS — Cloud Kitchen'}</title>
+	{#if seo}
+		<meta name="description" content={seo[1]} />
+		<link rel="canonical" href={canonical} />
+		<meta property="og:title" content={seo[0]} />
+		<meta property="og:description" content={seo[1]} />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:image" content="https://prepos.vjlab.dev/dishes/morning-glow-combo.webp" />
+		<meta name="twitter:card" content="summary_large_image" />
+	{:else}<meta name="robots" content="noindex,nofollow" />{/if}
 </svelte:head>
 <svelte:window on:keydown={(event) => { if (event.key === 'Escape') menuOpen = false; }} />
 
@@ -102,10 +119,10 @@
 					PrepOS
 				</a>
 				<nav class="links hidden lg:flex" aria-label="Main">
-					<a href="/" aria-current={currentPath === '/' ? 'page' : undefined}>Home</a>
+					<a href="/" aria-current={currentPath === '/' && $page.url.hash !== '#reviews' ? 'page' : undefined}>Home</a>
 					<a href="/menu" aria-current={currentPath.startsWith('/menu') ? 'page' : undefined}>Menu</a>
-					<a href="/#how">How it works</a>
-					<a href="/#reviews">Reviews</a>
+					<a href="/#reviews" aria-current={$page.url.hash === '#reviews' && currentPath === '/' ? 'location' : undefined}>Reviews</a>
+					<a href="/about" aria-current={currentPath === '/about' ? 'page' : undefined}>About me</a>
 					{#if $auth.user}<a href="/orders">My orders</a>{/if}
 				</nav>
 			{/if}
@@ -190,7 +207,7 @@
 		</div>
 		{#if menuOpen && !isKitchenRole}
 			<nav class="links lg:hidden flex flex-col p-5 border-t border-border" aria-label="Mobile">
-				{#each [['/', 'Home'], ['/menu', 'Menu'], ['/#how', 'How it works'], ['/#reviews', 'Reviews']] as link}
+				{#each [['/', 'Home'], ['/menu', 'Menu'], ['/#reviews', 'Reviews'], ['/about', 'About me']] as link}
 					<a href={link[0]}>{link[1]}</a>
 				{/each}
 				{#if $auth.user}

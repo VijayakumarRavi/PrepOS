@@ -263,9 +263,9 @@
 						<ArrowLeft size={16} />
 					</button>
 					<div>
-						<h1 id="loc-picker-title" class="text-base font-semibold text-ink">
+						<h2 id="loc-picker-title" class="text-base font-semibold text-ink">
 							Select delivery location
-						</h1>
+						</h2>
 						<p class="text-[11px] text-ink-muted">OpenStreetMap India · Drag map under pin</p>
 					</div>
 				</div>

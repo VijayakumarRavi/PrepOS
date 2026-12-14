@@ -180,3 +180,17 @@ test('partner pricing, customer isolation and safe CSV export', async () => {
     403,
   );
 });
+
+test('estimated ingredients cost a real checkout without phantom stock deductions', async () => {
+  const {rows:[v]}=await db.query(`SELECT v.*,a.id AS aid,a.price_cents,a.calculated_cogs_cents AS extra
+    FROM menu_variants v JOIN menu_items m ON m.id=v.menu_item_id JOIN menu_addons a ON a.menu_item_id=m.id
+    WHERE m.name='Oats Banana Smoothie' AND v.is_default LIMIT 1`);
+  const {rows:[s]}=await db.query('SELECT * FROM kitchen_settings');
+  const amount=Number(v.price_direct_cents)+Number(v.price_cents);
+  const response=await request(base,'customer','POST',{items:[{menu_item_id:v.menu_item_id,variant_id:v.id,addon_ids:[v.aid],quantity:1}],
+    fulfillment_type:'pickup',expected_total_cents:amount+Number(s.packaging_fee_cents)+Math.floor(amount*s.tax_rate_bps/10000)}, {'Idempotency-Key':crypto.randomUUID()});
+  assert.equal(response.status,201);
+  const {rows:[order]}=await db.query("SELECT * FROM orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 1",[ids.customer]);
+  assert.equal(Number(order.total_cogs_cents),Number(v.calculated_cogs_cents)+Number(v.extra));
+  assert.equal((await db.query('SELECT id FROM inventory_transactions WHERE order_id=$1',[order.id])).rowCount,0);
+});

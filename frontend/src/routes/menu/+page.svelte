@@ -718,7 +718,7 @@
 <!-- Variant & Add-on Customizer Modal -->
 {#if customizingItem}
 	<div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-		<div class="bg-surface border border-border rounded-2xl max-w-md w-full p-5 shadow-2xl">
+		<div class="bg-surface border border-border rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 shadow-2xl">
 			<div class="flex items-start justify-between gap-3 pb-3 border-b border-border">
 				<div class="flex items-start gap-3 min-w-0">
 					{#if customizingItem.image_url}
@@ -743,7 +743,7 @@
 
 			<div class="mt-4 space-y-4">
 				<div>
-					<p class="text-xs font-semibold text-ink-muted mb-2">Choose portion</p>
+					<p class="text-xs font-semibold text-ink-muted mb-2">Choose an option</p>
 					<div class="space-y-2">
 						{#each customizingItem.variants as v}
 							<label class="flex items-center justify-between p-2.5 rounded-xl cursor-pointer {selectedVariantId === v.id ? 'bg-ember-soft text-ink' : 'bg-subtle/70'}">
@@ -758,10 +758,13 @@
 				</div>
 
 				{#if customizingItem.add_ons.some((a) => a.is_available)}
+					{@const available = customizingItem.add_ons.filter((a) => a.is_available)}
 					<div>
-						<p class="text-xs font-semibold text-ink-muted mb-2">Add-ons</p>
 						<div class="space-y-2">
-							{#each customizingItem.add_ons.filter((a) => a.is_available) as addon}
+							{#each available as addon, index}
+								{#if index === 0 || addon.group_name !== available[index - 1].group_name}
+									<h3 class="text-sm font-semibold text-ink pt-2">{addon.group_name || 'Add-ons'}</h3>
+								{/if}
 								<label class="flex items-center justify-between p-2.5 rounded-xl cursor-pointer {selectedAddonIds.includes(addon.id) ? 'bg-ember-soft text-ink' : 'bg-subtle/70'}">
 									<span class="flex items-center gap-2 text-sm text-ink">
 										<input

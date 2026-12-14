@@ -136,6 +136,10 @@
 	async function saveProfile() {
 		errorMsg = '';
 		successMsg = '';
+		if (phone.trim() && (!/^\+?[0-9 ()-]+$/.test(phone.trim()) || !/^\d{7,15}$/.test(phone.replace(/\D/g, '')))) {
+			errorMsg = 'Enter a phone number with 7 to 15 digits.';
+			return;
+		}
 		saving = true;
 		try {
 			const updated = await apiFetch<UserProfile>('/api/v1/profile', {
@@ -327,6 +331,9 @@
 						<label for="p-phone" class="block text-xs font-semibold text-ink-secondary mb-1">Phone</label>
 						<input
 							id="p-phone"
+              autocomplete="tel"
+              maxlength="32"
+              placeholder="+91 98765 43210"
 							type="tel"
 							bind:value={phone}
 							class="w-full px-3 py-2 rounded-lg border border-border bg-canvas text-sm focus:outline-none focus:border-ink"

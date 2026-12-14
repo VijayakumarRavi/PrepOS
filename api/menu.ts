@@ -55,7 +55,7 @@ async function items(db: Client, admin: boolean, id?: string) {
   const { rows } = await db.query(
     `
     SELECT m.id, m.category_id, c.name AS category_name, c.slug AS category_slug,
-      m.name, m.description, '/api/v1/media/' || m.image_r2_key AS image_url, m.dietary_tags,
+      m.name, m.description, COALESCE('/api/v1/media/' || m.image_r2_key,m.bundled_image) AS image_url, m.dietary_tags,
       m.prep_time_minutes, m.is_veg, m.is_active, m.is_available, m.unavailable_reason,
       ARRAY(
         SELECT jsonb_build_object('id',v.id, 'menu_item_id',v.menu_item_id, 'name',v.name,
@@ -73,11 +73,11 @@ async function items(db: Client, admin: boolean, id?: string) {
       ) AS variants,
       ARRAY(
         SELECT jsonb_build_object('id',a.id, 'menu_item_id',a.menu_item_id, 'name',a.name,
-          'price_cents',a.price_cents, 'is_available',a.is_available,
+          'group_name',a.group_name, 'price_cents',a.price_cents, 'is_available',a.is_available,
           'ingredient_id',a.ingredient_id, 'quantity_required',a.quantity_required)
           || CASE WHEN $1 THEN jsonb_build_object('calculated_cogs_cents',a.calculated_cogs_cents)
                   ELSE '{}'::jsonb END
-        FROM menu_addons a WHERE a.menu_item_id=m.id ORDER BY a.price_cents,a.id
+        FROM menu_addons a WHERE a.menu_item_id=m.id ORDER BY a.group_name,a.price_cents,a.id
       ) AS add_ons
     FROM menu_items m JOIN menu_categories c ON c.id=m.category_id
     WHERE ($1::boolean OR m.is_active) AND ($2::uuid IS NULL OR m.id=$2)

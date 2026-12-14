@@ -9,6 +9,7 @@
 	import InventoryPanel from '$lib/components/kitchen/InventoryPanel.svelte';
 	import SalesAnalyticsPanel from '$lib/components/kitchen/SalesAnalyticsPanel.svelte';
 	import MenuRecipesPanel from '$lib/components/kitchen/MenuRecipesPanel.svelte';
+	import UsersPanel from '$lib/components/kitchen/UsersPanel.svelte';
 	import ModerationPanel from '$lib/components/kitchen/ModerationPanel.svelte';
 	import type {
 		Expense,
@@ -23,6 +24,7 @@
 		SalesAnalyticsReport
 	} from '$lib/types';
 	import {
+		Users,
 		BarChart3,
 		Boxes,
 		ChefHat,
@@ -32,7 +34,7 @@
 		Utensils
 	} from 'lucide-svelte';
 
-	type PartnerTab = 'kds' | 'history' | 'menu' | 'inventory' | 'sales' | 'reviews';
+	type PartnerTab = 'kds' | 'history' | 'menu' | 'inventory' | 'sales' | 'reviews' | 'users';
 
 	let activeTab: PartnerTab = 'kds';
 	let historyFocusOrderId = '';
@@ -41,6 +43,7 @@
 	let queueError = '';
 	let signedIn = false;
 	let tabRequest = 0;
+	let usersPanel: UsersPanel | undefined;
 	let historyPanel: OrderHistoryPanel | undefined;
 
 	let orders: Order[] = [];
@@ -75,6 +78,7 @@
 		menu: 'Menu Editor & Costing',
 		inventory: 'Inventory & Stock Ledger',
 		sales: 'Sales & Profit Reporting',
+		users: 'Users and customers',
 		reviews: 'Customer Reviews'
 	};
 
@@ -176,6 +180,7 @@
 	function refreshActiveTab() {
 		if (!signedIn || loading) return;
 		if (activeTab === 'history') historyPanel?.refresh();
+		else if (activeTab === 'users') void usersPanel?.refresh();
 		else void loadTab(activeTab);
 	}
 
@@ -309,6 +314,10 @@
 					<span>Reporting</span>
 				</button>
 
+				<button type="button" on:click={() => selectTab('users')}
+          class="h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-2 {activeTab === 'users' ? 'bg-subtle text-ink' : 'text-ink-secondary hover:bg-subtle/50'}">
+          <Users size={16} strokeWidth={1.5} /> Users
+        </button>
 				<button
 					type="button"
 					on:click={() => selectTab('reviews')}
@@ -377,6 +386,8 @@
 			<InventoryPanel {ingredients} {lowStock} {transactions} on:refresh={() => loadTab('inventory')} />
 		{:else if activeTab === 'sales' && isAdmin}
 			<SalesAnalyticsPanel {report} {expenses} on:refresh={() => loadTab('sales')} />
+		{:else if activeTab === 'users' && isAdmin}
+			<UsersPanel bind:this={usersPanel} />
 		{:else if activeTab === 'reviews' && isAdmin}
 			<ModerationPanel
 				reviews={adminReviews}

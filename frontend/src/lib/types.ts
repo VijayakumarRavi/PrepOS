@@ -74,6 +74,7 @@ export interface MenuVariant {
 }
 
 export interface MenuAddon {
+	group_name?: string | null;
 	id: string;
 	menu_item_id: string;
 	name: string;

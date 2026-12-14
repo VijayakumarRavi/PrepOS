@@ -53,3 +53,31 @@ test('a new kitchen with no dishes shows an honest empty state', async ({ page }
 	await expect(page.getByText(/There are no dishes available/)).toBeVisible();
 	await expect(page.getByText('Kitchen open')).toHaveCount(0);
 });
+
+test('admin updates a customer phone and exports the selected directory safely', async ({ page }) => {
+	const customer = {
+		id: 'example', full_name: '=1+1', email: 'test@example.test', phone: '', role: 'customer',
+		is_active: true, email_verified: true, created_at: '2026-01-01T00:00:00Z'
+	};
+	await page.route('**/api/v1/profile', route => route.fulfill({json: {...customer, id: 'admin', role: 'admin'}}));
+	await page.route('**/api/v1/admin/menu', route => route.fulfill({json: {categories: [], items: []}}));
+	await page.route('**/api/v1/kitchen/stream', route => route.fulfill({status:204}));
+	await page.route('**/api/v1/kitchen/orders', route => route.fulfill({json: {orders: [], batch_summary: [], settings: null}}));
+	await page.route('**/api/v1/admin/users?*', route => route.fulfill({json: {total: 2, customers: 1, users: [customer]}}));
+	await page.route('**/api/v1/admin/users/example/phone', route => {
+		customer.phone = route.request().postDataJSON().phone;
+		return route.fulfill({json: {phone: customer.phone}});
+	});
+	await page.goto('/kitchen');
+	await page.getByRole('button', {name:'Users',exact:true}).click();
+	await page.getByRole('button', {name:/Edit phone for/}).click();
+	await page.getByLabel('Contact phone').fill('9876543210');
+	await page.getByRole('button', {name:'Save',exact:true}).click();
+	await expect(page.getByText('Contact number updated.')).toBeVisible();
+	const pending = page.waitForEvent('download');
+	await page.getByRole('button', {name:'Export CSV (1)'}).click();
+	const file = await pending;
+	const {readFile} = await import('node:fs/promises');
+	const csv = await readFile(await file.path(),'utf8');
+	expect(csv).toContain('"\'=1+1","test@example.test","9876543210"');
+});

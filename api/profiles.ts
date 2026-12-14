@@ -4,10 +4,18 @@ import { type App, type Ctx, transaction, fail, input, upload } from './core.ts'
 const lat = z.number().min(-90).max(90);
 const lng = z.number().min(-180).max(180);
 const text = z.string().trim().max(500);
+const phone = z
+  .string()
+  .trim()
+  .max(32)
+  .refine(
+    (value) => !value || (/^\+?[0-9 ()-]+$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g, ''))),
+    'Enter a phone number with 7 to 15 digits',
+  );
 const patch = z
   .object({
     full_name: text.min(1).max(120),
-    phone: text,
+    phone,
     default_address: text,
     address_label: text,
     address_details: text,
@@ -59,6 +67,36 @@ async function changeAddress(c: Ctx, operation: () => Promise<Response>) {
 }
 
 export function profiles(app: App) {
+  app.get('/api/v1/admin/users', async (c) => {
+    const { page, scope } = z
+      .object({
+        page: z.coerce.number().int().min(1).max(1000000).default(1),
+        scope: z.enum(['customers', 'all']).default('customers'),
+      })
+      .parse(c.req.query());
+    const { db } = c.var;
+    const {
+      rows: [counts],
+    } = await db.query(
+      "SELECT count(*)::int AS total, count(*) FILTER (WHERE role='customer')::int AS customers FROM users",
+    );
+    const { rows } = await db.query(
+      `SELECT id,full_name,email,phone,role,is_active,email_verified,created_at FROM users
+       WHERE $1::boolean OR role='customer' ORDER BY created_at DESC,id LIMIT 100 OFFSET $2`,
+      [scope === 'all', (page - 1) * 100],
+    );
+    return c.json({ ...counts, users: rows });
+  });
+  app.patch('/api/v1/admin/users/:id/phone', async (c) => {
+    const id = z.uuid().parse(c.req.param('id'));
+    const body = await input(c, z.strictObject({ phone }));
+    const { rows } = await c.var.db.query(
+      "UPDATE users SET phone=$1,updated_at=now() WHERE id=$2 AND role='customer' RETURNING phone",
+      [body.phone, id],
+    );
+    if (!rows.length) fail(404, 'Customer not found');
+    return c.json(rows[0]);
+  });
   app.get('/api/v1/profile', profile);
   app.patch('/api/v1/profile', async (c) => {
     const body = await input(c, patch);

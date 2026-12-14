@@ -151,3 +151,38 @@ test('analytics count cancelled orders separately and apply expenses in kitchen 
   await db.query('DELETE FROM orders WHERE order_number IN ($1,$2)', [suffix, 'cancelled-' + suffix]);
   await db.query('DELETE FROM expenses WHERE id=$1', [record.id]);
 });
+
+test('Balanced Bites catalogue retains workbook variants, photos and modifier assignments', async () => {
+  const data = await (await request('/api/v1/menu', 'public')).json<{ items: MenuItem[] }>();
+  const dishes = data.items.filter((d) => d.image_url?.startsWith('/dishes/'));
+  assert.equal(dishes.length, 33);
+  assert.equal(new Set(dishes.map((d) => d.image_url)).size, 33);
+  assert.equal(dishes.flatMap((d) => d.variants).length, 53);
+  assert.ok(dishes.every((d) => d.variants.filter((v) => v.is_default).length === 1));
+  for (const [group, prices] of [
+    ['Boosters', [4900, 8900]],
+    ['Protein Power-Up', [3900, 6900, 7900]],
+  ] as const) {
+    const sets = dishes
+      .map((d) => d.add_ons.filter((a) => a.group_name === group))
+      .filter((list) => list.length);
+    assert.equal(sets.length, 11);
+    for (const list of sets)
+      assert.deepEqual(
+        list.map((a) => a.price_cents),
+        prices,
+      );
+  }
+  assert.deepEqual(
+    dishes
+      .filter((d) => d.add_ons.length === 5)
+      .map((d) => d.name)
+      .sort(),
+    ['Oats Banana Smoothie', 'Sunrise Protein Platter'],
+  );
+  assert.equal(
+    dishes.find((d) => d.name === 'Oats Banana Smoothie')?.variants.find((v) => v.name === 'Oats Milk')
+      ?.price_direct_cents,
+    13900,
+  );
+});

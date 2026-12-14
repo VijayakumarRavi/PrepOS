@@ -18,7 +18,7 @@
 
 	async function finalizePartnerUser(user: UserProfile) {
 		if (user.role !== 'admin' && user.role !== 'kitchen_staff') {
-			await apiFetch('/api/v1/auth/logout', { method: 'POST' });
+			await auth.logout();
 			errorMsg = 'This portal is restricted to kitchen staff and owners. Use the customer login instead.';
 			mfaRequired = false;
 			totpCode = '';

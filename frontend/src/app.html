@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 	<head>
 		<meta charset="utf-8" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="light dark" />
-		<meta name="theme-color" content="#fafafa" />
+		<meta name="theme-color" content="#121214" />
 		<script>
 			(function () {
 				try {
-					var saved = localStorage.getItem('prepos_theme');
-					var theme = saved === 'dark' ? 'dark' : 'light';
+					var saved = localStorage.getItem('prepos_theme_choice');
+					var theme = saved === 'light' ? 'light' : 'dark';
 					var root = document.documentElement;
 					root.classList.toggle('dark', theme === 'dark');
 					root.style.colorScheme = theme;

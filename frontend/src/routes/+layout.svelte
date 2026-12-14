@@ -22,15 +22,29 @@
 	} from 'lucide-svelte';
 
 	let menuOpen = false;
+	let signingOut = false;
+	let logoutError = '';
 	afterNavigate(() => { menuOpen = false; });
 	onMount(() => {
-		theme.init();
 		auth.refresh();
+		function checkSession(event: PageTransitionEvent) {
+			if (event.persisted) window.location.reload();
+		}
+		function signedOut(event: StorageEvent) {
+			if (event.key === 'prepos_logout' && $auth.user) window.location.replace('/');
+		}
+		window.addEventListener('pageshow', checkSession);
+		window.addEventListener('storage', signedOut);
+		return () => {
+			window.removeEventListener('pageshow', checkSession);
+			window.removeEventListener('storage', signedOut);
+		};
 	});
 
 	$: currentPath = $page.url.pathname.replace(/\/$/, '') || '/';
-	const storefrontLinks = [
-		['/', 'Home'], ['/#reviews', 'Reviews'], ['/menu', 'Menu'], ['/about', 'About me'], ['/orders', 'My orders']
+	$: storefrontLinks = [
+		['/', 'Home'], ['/#reviews', 'Reviews'], ['/menu', 'Menu'], ['/about', 'About me'],
+		...($auth.user ? [['/orders', 'My orders']] : [])
 	];
 	$: activeLink = currentPath === '/' && $page.url.hash === '#reviews' ? '/#reviews' : currentPath;
 	const pages: Record<string, [string,string]> = {
@@ -61,8 +75,18 @@
 
 	async function handleLogout() {
 		const wasPartner = isKitchenRole;
-		await auth.logout();
-		goto(wasPartner ? '/kitchen/login' : '/');
+		if (signingOut) return;
+		signingOut = true;
+		logoutError = '';
+		try {
+			await auth.logout();
+		} catch {
+			signingOut = false;
+			logoutError = 'Sign-out failed. Refresh the page and try again.';
+			return;
+		}
+		// Discard private page state and recheck the cookie on a fresh load.
+		window.location.replace(wasPartner ? '/kitchen/login' : '/');
 	}
 </script>
 
@@ -75,7 +99,7 @@
 		<meta property="og:description" content={seo[1]} />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content={canonical} />
-		<meta property="og:image" content="https://prepos.vjlab.dev/thali.webp" />
+		<meta property="og:image" content="https://prepos.vjlab.dev/kitchen-spread.webp" />
 		<meta name="twitter:card" content="summary_large_image" />
 	{:else}<meta name="robots" content="noindex,nofollow" />{/if}
 </svelte:head>
@@ -179,6 +203,8 @@
 					<button
 						type="button"
 						on:click={handleLogout}
+						disabled={signingOut}
+						aria-label="Sign out"
 						title="Sign out"
 						class="p-2 rounded-lg text-ink-secondary hover:text-ink hover:bg-subtle transition-colors"
 					>
@@ -215,9 +241,12 @@
 				{#if $auth.user}
 					<a href="/profile">Profile</a>
 				{:else}
-					<a href="/auth/register">Create account</a>
+					<a class="sm:hidden" href="/auth/register">Create account</a>
 				{/if}
 			</nav>
+		{/if}
+		{#if logoutError}
+			<p role="alert" class="px-4 pb-3 text-center text-sm font-semibold">{logoutError}</p>
 		{/if}
 	</header>
 

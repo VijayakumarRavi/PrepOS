@@ -116,14 +116,14 @@
 </script>
 
 <svelte:head>
-	<script type="application/ld+json">{"@context":"https://schema.org","@type":"Restaurant","name":"PrepOS","url":"https://prepos.vjlab.dev/","hasMenu":"https://prepos.vjlab.dev/menu","image":"https://prepos.vjlab.dev/thali.webp","areaServed":"Bengaluru","servesCuisine":"Indian"}</script>
+	<script type="application/ld+json">{"@context":"https://schema.org","@type":"Restaurant","name":"PrepOS","url":"https://prepos.vjlab.dev/","hasMenu":"https://prepos.vjlab.dev/menu","image":"https://prepos.vjlab.dev/kitchen-spread.webp","areaServed":"Bengaluru","servesCuisine":"Indian"}</script>
 </svelte:head>
 
 <section class="hero wrap">
 	<div class="intro">
 		<p class="location"><MapPin size={18} strokeWidth={1.8} /> Bengaluru, India</p>
 		<h1>Meals that<br />fit your <span>day.</span></h1>
-		<p class="lead">Start with fruit and nut overnight oats and fresh ABC juice. Come back for a paneer rice bowl, a crisp salad or a tangy chaat. Order for delivery or pickup in Bengaluru.</p>
+		<p class="lead">Start with fruit and nut overnight oats and fresh ABC juice. Come back for a Creamy Garden Chicken Bowl, a crisp salad or a tangy chaat. Order for delivery or pickup in Bengaluru.</p>
 		<div class="actions">
 			<a class="primary" href="/menu">View menu <ArrowRight size={20} strokeWidth={1.8} /></a>
 			{#if $auth.user}
@@ -135,11 +135,11 @@
 	</div>
 	<img
 		class="meal"
-		src="/thali.webp"
-		srcset="/thali-small.webp 640w, /thali.webp 1254w"
+		src="/kitchen-spread.webp"
+		srcset="/kitchen-spread-small.webp 640w, /kitchen-spread.webp 1254w"
 		sizes="(max-width: 760px) 90vw, (max-width: 1280px) 45vw, 572px"
 		width="1254" height="1254" fetchpriority="high"
-		alt="Steel thali with chapatis, rice, paneer curry, dal and raita"
+		alt="Creamy Garden Chicken Bowl, fruit and nut overnight oats and beetroot juice"
 	/>
 </section>
 
@@ -187,6 +187,9 @@
 				{#each signatureDishes as dish (dish.id)}
 					{@const base = dish.variants.find((v) => v.is_default) ?? dish.variants[0]}
 					<a class="dish" href={'/menu?dish=' + encodeURIComponent(dish.id)}>
+						{#if dish.image_url}
+							<img src={dish.image_url} alt="" loading="lazy" class="w-full aspect-[4/3] object-cover rounded-xl mb-4" />
+						{/if}
 						<p class="flex items-center gap-2 text-sm text-ink-secondary">
 							<span aria-label={dish.is_veg ? 'Vegetarian' : 'Non-vegetarian'} role="img" class={dish.is_veg ? 'veg-mark' : 'nonveg-mark'}></span>
 							{dish.category_name} · {dish.prep_time_minutes} min

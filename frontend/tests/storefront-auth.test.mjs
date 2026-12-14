@@ -28,3 +28,11 @@ test('mail failures give actionable feedback without exposing provider details',
 		assert.doesNotMatch(error.message, /sign-in|private relay/i);
 	}
 });
+
+test('empty Worker POST streams are bodyless, non-empty input still requires JSON', async () => {
+	for (const headers of [{}, {'content-type':'application/json'}]) {
+		assert.deepEqual(await readAuthInput(event(headers, new Uint8Array()).request), {});
+	}
+	await assert.rejects(readAuthInput(event({'content-type':'text/plain'}, '{}').request), e => e.status === 415);
+	assert.deepEqual(await readAuthInput(event({'content-type':'application/json'}, '{}').request), {});
+});

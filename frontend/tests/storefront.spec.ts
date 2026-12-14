@@ -14,7 +14,9 @@ test('landing page supports navigation even during a menu outage', async ({ page
 	expect(await page.locator('img.meal').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 	if (isMobile) await page.getByRole('button', { name: 'Navigation' }).click();
-	expect((await page.getByRole('navigation').getByRole('link').allTextContents()).slice(0, 5)).toEqual(['Home', 'Reviews', 'Menu', 'About me', 'My orders']);
+	expect((await page.getByRole('navigation').getByRole('link').allTextContents()).slice(0, 4)).toEqual(['Home', 'Reviews', 'Menu', 'About me']);
+	await expect(page.getByRole('link', {name: 'My orders'})).toHaveCount(0);
+	await expect(page.getByRole('link', {name: 'Create account'})).toHaveCount(1);
 	await page.getByRole('navigation').getByRole('link', { name: 'Reviews' }).click();
 	await expect(page.getByRole('heading', { name: 'Customer reviews' })).toBeInViewport();
 	await page.getByRole('link', { name: 'Sign in to review' }).click();
@@ -36,7 +38,8 @@ test('today’s dishes link straight to the selected meal and cart', async ({ pa
 	}));
 	await page.goto('/');
 	await expect(page.getByText(/Kitchen open.*25 min/)).toBeVisible();
-	await expect(page.locator('img[src*="/dishes/"], meta[content*="/dishes/"]')).toHaveCount(0);
+	await expect(page.locator('img.meal')).toHaveAttribute('src', '/kitchen-spread.webp');
+	await expect(page.locator('.dish img')).toHaveAttribute('src', '/dishes/example.webp');
 	await page.getByRole('link', { name: /Lunch thali/ }).click();
 	await expect(page).toHaveURL(/\/menu\/?\?dish=thali$/);
 	await page.getByRole('button', { name: 'Add to Order', exact: true }).click();
@@ -145,4 +148,74 @@ test('bulk editor submits only selected prices and resets between option types',
 	await page.getByLabel('Option type').selectOption('addon');
 	await expect(page.getByText('Update 0 selected')).toBeDisabled();
 	await expect(page.getByLabel('Price ₹',{exact:true})).toHaveValue('');
+});
+
+test('failed logout stays visible, retry signs out through reload', async ({ page, isMobile }) => {
+	let signedIn = true;
+	let attempts = 0;
+	await page.route('**/api/v1/profile', route => route.fulfill(signedIn
+		? { json: { id: 'customer', full_name: 'Test customer', role: 'customer' } }
+		: { status: 401, json: {} }));
+	await page.route('**/api/v1/profile/addresses', route => route.fulfill({json:{addresses:[]}}));
+	await page.route('**/api/v1/menu', route => route.fulfill({json:{items:[]}}));
+	await page.route('**/api/v1/auth/logout', route => {
+		expect(route.request().method()).toBe('POST');
+		expect(route.request().headers()['content-type']).toBe('application/json');
+		expect(route.request().postData()).toBe('{}');
+		if (++attempts === 1) return route.fulfill({status:415,json:{}});
+		signedIn = false;
+		return route.fulfill({json:{message:'Signed out.'}});
+	});
+	await page.goto('/profile');
+	const logout = page.getByRole('button', {name:'Sign out', exact:true});
+	await expect(logout).toBeVisible();
+	if (isMobile) await page.getByRole('button', {name:'Navigation'}).click();
+	await expect(page.getByRole('link', {name:'My orders',exact:true})).toBeVisible();
+	await logout.click();
+	await expect(page.getByText(/Sign-out failed/)).toBeVisible();
+	await expect(logout).toBeEnabled();
+	await logout.click();
+	await expect(page).toHaveURL(/\/$/);
+	await expect(page.getByRole('link',{name:'Sign in',exact:true})).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole('link',{name:'Sign in',exact:true})).toBeVisible();
+	await expect(logout).toHaveCount(0);
+	expect(attempts).toBe(2);
+});
+
+test('dark default, explicit light persists, tablet has one registration link', async ({page}) => {
+	await page.setViewportSize({width:840,height:900});
+	// The previous release automatically wrote light on the first visit.
+	await page.addInitScript(() => localStorage.setItem('prepos_theme', 'light'));
+	await page.emulateMedia({colorScheme:'light'});
+	await page.goto('/about');
+	await expect(page.locator('html')).toHaveClass(/dark/);
+	await page.getByRole('button',{name:'Navigation'}).click();
+	await expect(page.getByRole('link',{name:'Create account'})).toHaveCount(1);
+	await page.getByRole('button',{name:'Toggle color theme'}).click();
+	await expect(page.locator('html')).not.toHaveClass(/dark/);
+	await page.reload();
+	await expect(page.locator('html')).not.toHaveClass(/dark/);
+});
+
+test('signing out in one tab clears another open account view', async ({context, page}) => {
+	let signedIn = true;
+	await context.route('**/api/v1/profile', route => route.fulfill(signedIn
+		? {json:{id:'test', role:'customer', full_name:'Test customer'}}
+		: {status:401,json:{}}));
+	await page.unroute('**/api/v1/profile');
+	await context.route('**/api/v1/menu', route => route.fulfill({json:{items:[]}}));
+	await context.route('**/api/v1/reviews', route => route.fulfill({json:{reviews:[],total_reviews:0}}));
+	await context.route('**/api/v1/profile/addresses', route => route.fulfill({json:{addresses:[]}}));
+	await context.route('**/api/v1/auth/logout', route => {
+		signedIn = false;
+		return route.fulfill({json:{message:'Signed out.'}});
+	});
+	const other = await context.newPage();
+	await other.goto('/profile');
+	await expect(other.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();
+	await page.goto('/');
+	await page.getByRole('button',{name:'Sign out',exact:true}).click();
+	await expect(other.getByRole('link',{name:'Sign in',exact:true})).toBeVisible();
+	await expect(other).toHaveURL(/\/$/);
 });

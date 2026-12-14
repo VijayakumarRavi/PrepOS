@@ -26,9 +26,8 @@ export function checkOrigin(event: RequestEvent) {
 
 export async function readAuthInput(request: Request): Promise<Record<string, unknown>> {
 	if (!request.body) return {};
-	if (request.headers.get('Content-Type')?.split(';')[0].trim() !== 'application/json') {
-		throw failure('Send the request as JSON.', 415);
-	}
+	// Workers can represent an empty POST as a readable stream.
+	const json = request.headers.get('Content-Type')?.split(';')[0].trim() === 'application/json';
 	const reader = request.body.getReader();
 	const decoder = new TextDecoder();
 	let bytes = 0;
@@ -36,6 +35,10 @@ export async function readAuthInput(request: Request): Promise<Record<string, un
 	for (;;) {
 		const { value, done } = await reader.read();
 		if (done) break;
+		if (!json && value.byteLength) {
+			await reader.cancel();
+			throw failure('Send the request as JSON.', 415);
+		}
 		bytes += value.byteLength;
 		if (bytes > 8192) {
 			await reader.cancel();
@@ -43,6 +46,7 @@ export async function readAuthInput(request: Request): Promise<Record<string, un
 		}
 		text += decoder.decode(value, { stream: true });
 	}
+	if (!bytes) return {};
 	try {
 		const data = JSON.parse(text + decoder.decode());
 		if (data && typeof data === 'object' && !Array.isArray(data)) return data;

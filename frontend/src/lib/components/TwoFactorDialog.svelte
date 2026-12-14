@@ -45,7 +45,7 @@
 			try {
 				totpSetup = await apiFetch<{ id: string; secret: string; qr_code: string }>(
 					'/api/v1/profile/2fa/setup',
-					{ method: 'POST' }
+					{ method: 'POST', body: '{}' }
 				);
 			} catch (e) {
 				errorMsg = e instanceof ApiError ? e.message : 'Unable to initialize authenticator setup.';

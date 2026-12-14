@@ -41,7 +41,7 @@ const handle: RequestHandler = async (event) => {
 		// SvelteKit appends refreshed cookies to the response, which requires mutable headers.
 		return new Response(response.body, { status: response.status, headers: response.headers });
 	} catch (err) {
-		return authError(err);
+		return authError(err, path);
 	}
 };
 

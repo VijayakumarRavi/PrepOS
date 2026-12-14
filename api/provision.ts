@@ -30,8 +30,7 @@ const publishable = z
 console.log('::add-mask::' + publishable);
 await appendFile(env.GITHUB_ENV!, 'SUPABASE_PUBLISHABLE_KEY=' + publishable + '\n');
 const site = z.url({ protocol: /^https$/ }).parse(env.APP_URL);
-const smtpFrom = env.SMTP_HOST ? smtpSender(env.SMTP_FROM ?? '', env.SMTP_USERNAME) : undefined;
-if (smtpFrom) console.log(smtpFrom === env.SMTP_USERNAME ? 'SMTP sender matches mailbox' : 'Using configured relay sender');
+const smtpFrom = env.SMTP_HOST ? smtpSender(env.SMTP_FROM ?? '') : undefined;
 await management('/config/auth', {
   site_url: site,
   uri_allow_list: site + '/api/v1/auth/callback',

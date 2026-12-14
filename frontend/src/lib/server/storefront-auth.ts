@@ -93,12 +93,15 @@ function transientClient(env: AuthBindings) {
 	});
 }
 
-export function authError(error: unknown) {
+export function authError(error: unknown, path?: string) {
 	if (error instanceof Response) return error;
 	if (isAuthError(error)) {
 		if (error.code === 'email_not_confirmed') return failure('Verify your email before signing in.', 403, 'EMAIL_NOT_VERIFIED');
 		if (error.status === 429) return failure('Too many attempts. Try again later.', 429);
 		if (error.status && error.status < 500) return failure(error.message, error.status);
+	}
+	if (path === 'v1/auth/register' || path === 'v1/auth/resend-verification' || path === 'v1/auth/forgot-password') {
+		return failure('We could not send the email. Please try again later.', 503, 'AUTH_EMAIL_UNAVAILABLE');
 	}
 	return failure('The sign-in service is temporarily unavailable.', 503);
 }
@@ -160,7 +163,7 @@ export async function authResponse(
 	const auth = client.auth;
 
 	const profileResponse = async () => {
-		// Only the access token is used. The Rust API authenticates it and authorizes the profile.
+		// Only the access token is used. The Hono API authenticates it and authorizes the profile.
 		const { data, error } = await auth.getSession();
 		if (error) throw error;
 		if (!data.session) throw failure('Sign in to continue.', 401);

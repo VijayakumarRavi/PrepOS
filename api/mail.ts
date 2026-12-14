@@ -180,7 +180,7 @@ export async function drainMail(env: Env) {
         '</p>',
       '<a href="' + escape(env.PUBLIC_APP_URL) + '/orders/' + o.id + '">View order</a>',
     ].join('');
-    const from = smtpSender(env.SMTP_FROM, env.RESEND_API_KEY || env.BREVO_API_KEY ? undefined : env.SMTP_USERNAME);
+    const from = smtpSender(env.SMTP_FROM);
     await deliver(env, {
       id: o.id,
       from,

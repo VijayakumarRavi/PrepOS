@@ -1,14 +1,11 @@
 import { z } from 'zod';
 
-// Mailbox SMTP accounts often prohibit sending as a different address.
-// Keep the configured sender for relay credentials and non-SMTP providers.
-export function smtpSender(from: string, username?: string) {
-  const configured = z.email().parse((from.match(/<([^<>]+)>/)?.[1] ?? from).trim());
-  const mailbox = z.email().safeParse(username?.trim());
-  if (!mailbox.success) return configured;
-  const [name, domain] = mailbox.data.toLowerCase().split('@');
-  if (domain === configured.toLowerCase().split('@')[1] || /^(no-?reply|notifications?|mailer)$/.test(name)) {
-    return mailbox.data;
-  }
-  return configured;
+// Supabase and invoice SMTP both need the envelope address, without a display name.
+export function smtpSender(from: string) {
+  if (/[\r\n]/.test(from)) throw Error('Invalid SMTP_FROM');
+  const value = from.trim();
+  const address = value.match(/^[^<>]*<([^<>]+)>$/)?.[1] ?? value;
+  const parsed = z.email().safeParse(address.trim());
+  if (!parsed.success) throw Error('Set SMTP_FROM to one authorized sender address');
+  return parsed.data;
 }

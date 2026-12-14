@@ -99,7 +99,7 @@
 		<meta property="og:description" content={seo[1]} />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content={canonical} />
-		<meta property="og:image" content="https://prepos.vjlab.dev/kitchen-spread.webp" />
+		<meta property="og:image" content={currentPath === '/about' ? 'https://prepos.vjlab.dev/garden-bowls.webp' : 'https://prepos.vjlab.dev/kitchen-spread.webp'} />
 		<meta name="twitter:card" content="summary_large_image" />
 	{:else}<meta name="robots" content="noindex,nofollow" />{/if}
 </svelte:head>

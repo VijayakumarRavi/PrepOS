@@ -17,7 +17,7 @@ test('only Bengaluru visitors reach the public Worker, even for static files', a
 	}
 	for (const cf of [undefined, {}, { country: 'IN' }, { country: 'IN', city: 'Mumbai', colo: 'BLR' },
 		{ country: 'US', city: 'Bangalore' }]) {
-		const req = new Request(origin + '/thali.webp', { headers: { 'cf-ipcity': 'Bangalore', 'x-release-check': 'test-only' } });
+		const req = new Request(origin + '/kitchen-spread.webp', { headers: { 'cf-ipcity': 'Bangalore', 'x-release-check': 'test-only' } });
 		assert.equal(allowedLocation(Object.assign(req, {cf}), config), false);
 	}
 	assert.equal(allowedLocation(new Request('https://localhost'), config), false);

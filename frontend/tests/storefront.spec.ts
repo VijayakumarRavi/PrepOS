@@ -10,8 +10,6 @@ test('landing page supports navigation even during a menu outage', async ({ page
 	await page.goto('/');
 	await expect(page.getByText('The kitchen menu is temporarily unavailable.')).toBeVisible();
 	await expect(page.getByText('Kitchen open')).toHaveCount(0);
-	await expect(page.locator('img.meal')).toHaveJSProperty('complete', true);
-	expect(await page.locator('img.meal').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 	if (isMobile) await page.getByRole('button', { name: 'Navigation' }).click();
 	expect((await page.getByRole('navigation').getByRole('link').allTextContents()).slice(0, 4)).toEqual(['Home', 'Reviews', 'Menu', 'About me']);
@@ -38,7 +36,6 @@ test('today’s dishes link straight to the selected meal and cart', async ({ pa
 	}));
 	await page.goto('/');
 	await expect(page.getByText(/Kitchen open.*25 min/)).toBeVisible();
-	await expect(page.locator('img.meal')).toHaveAttribute('src', '/kitchen-spread.webp');
 	await expect(page.locator('.dish img')).toHaveAttribute('src', '/dishes/example.webp');
 	await page.getByRole('link', { name: /Lunch thali/ }).click();
 	await expect(page).toHaveURL(/\/menu\/?\?dish=thali$/);
@@ -98,6 +95,13 @@ test('public pages have unique metadata, canonical paths and a working icon', as
 		await expect(page.locator('head meta[name=description]')).toHaveAttribute('content',/.{50,}/);
 		await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href','https://prepos.vjlab.dev'+path);
 		await expect(page.locator('h1')).toHaveCount(1);
+		if (path !== '/menu') {
+			const hero = page.locator('main img[fetchpriority=high]');
+			const file = path === '/' ? '/kitchen-spread.webp' : '/garden-bowls.webp';
+			await expect(hero).toHaveAttribute('src', file);
+			await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://prepos.vjlab.dev' + file);
+			await expect.poll(() => hero.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+		}
 		await expect(page.locator('nav a[href="/#how"]')).toHaveCount(0);
 		await expect(page.locator('link[rel=icon]')).toHaveJSProperty('href',new URL('/favicon.svg',page.url()).href);
 	}

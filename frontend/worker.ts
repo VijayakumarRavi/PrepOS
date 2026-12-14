@@ -37,12 +37,22 @@ const checks = new Set([
 export class ReleaseCheck extends WorkerEntrypoint<Env> {
 	async fetch(request: Request) {
 		const url = new URL(request.url);
-		if (url.origin !== 'https://localhost' || url.search || !checks.has(request.method + ' ' + url.pathname)) {
+		if (url.search || !checks.has(request.method + ' ' + url.pathname)) {
 			return new Response(null, { status: 403 });
 		}
 		if (url.pathname === '/api/v1/auth/register' && await request.clone().text() !== '{}') {
 			return new Response(null, { status: 403 });
 		}
-		return serve(request, this.env, this.ctx);
+		// The binding transport can rewrite URL metadata. Construct the same-origin
+		// browser request here, after the private entrypoint and route checks.
+		const origin = 'https://localhost';
+		const headers = new Headers(request.headers);
+		headers.set('Origin', origin);
+		headers.set('Sec-Fetch-Site', 'same-origin');
+		headers.set('Sec-Fetch-Dest', 'empty');
+		const local = new Request(origin + url.pathname, {
+			method: request.method, headers, body: request.body, redirect: 'manual'
+		});
+		return serve(local, this.env, this.ctx);
 	}
 }

@@ -10,15 +10,18 @@ export async function storefront() {
   const origin = 'https://localhost';
   async function get(path: string, init: RequestInit = {}) {
     const headers = new Headers(init.headers);
-    headers.set('Origin', origin);
     headers.set('CF-Connecting-IP', '192.0.2.41');
-    headers.set('Sec-Fetch-Site', 'same-origin');
-    headers.set('Sec-Fetch-Dest', 'empty');
     return proxy.env.STOREFRONT.fetch(origin + path, { ...init, headers: Object.fromEntries(headers), redirect: 'manual' });
   }
   try {
     const home = await get('/');
-    assert.equal(home.status, 200, 'Storefront unavailable');
+    if (home.status !== 200) {
+      const message = await home.text();
+      const layer = message.includes('available only in Bengaluru') ? 'public entrypoint' :
+        message.includes('Invalid Origin') ? 'origin check' : message.includes('Forbidden') ? 'proxy' :
+        message.length === 0 ? 'private route check' : 'upstream';
+      throw Error('Storefront unavailable at ' + layer + ' HTTP ' + home.status);
+    }
     assert.match(await home.text(), /Meals that/, 'Missing storefront heading');
     const cookie = home.headers.getSetCookie().find(v => v.startsWith('__Host-prepos-store='))?.split(';')[0];
     if (!cookie) throw Error('Missing storefront cookie');

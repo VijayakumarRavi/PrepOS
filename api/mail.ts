@@ -1,3 +1,4 @@
+import { smtpSender } from './sender.ts';
 import { connect, type Env } from './core.ts';
 
 type Message = { from: string; to: string; subject: string; html: string; id: string };
@@ -179,7 +180,7 @@ export async function drainMail(env: Env) {
         '</p>',
       '<a href="' + escape(env.PUBLIC_APP_URL) + '/orders/' + o.id + '">View order</a>',
     ].join('');
-    const from = env.SMTP_FROM.match(/<([^<>]+)>/)?.[1] ?? env.SMTP_FROM;
+    const from = smtpSender(env.SMTP_FROM, env.RESEND_API_KEY || env.BREVO_API_KEY ? undefined : env.SMTP_USERNAME);
     await deliver(env, {
       id: o.id,
       from,

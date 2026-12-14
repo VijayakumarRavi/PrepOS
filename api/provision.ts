@@ -1,6 +1,7 @@
 // Only run in the deployment job. Admin credentials stay on the runner.
 import { readFile, appendFile } from 'node:fs/promises';
 import pg from 'pg';
+import { smtpSender } from './sender.ts';
 import { z } from 'zod';
 const env = process.env;
 const ref = z
@@ -29,7 +30,8 @@ const publishable = z
 console.log('::add-mask::' + publishable);
 await appendFile(env.GITHUB_ENV!, 'SUPABASE_PUBLISHABLE_KEY=' + publishable + '\n');
 const site = z.url({ protocol: /^https$/ }).parse(env.APP_URL);
-const smtpFrom = env.SMTP_FROM?.match(/<([^>]+)>/)?.[1] ?? env.SMTP_FROM;
+const smtpFrom = env.SMTP_HOST ? smtpSender(env.SMTP_FROM ?? '', env.SMTP_USERNAME) : undefined;
+if (smtpFrom) console.log(smtpFrom === env.SMTP_USERNAME ? 'SMTP sender matches mailbox' : 'Using configured relay sender');
 await management('/config/auth', {
   site_url: site,
   uri_allow_list: site + '/api/v1/auth/callback',
@@ -47,7 +49,7 @@ await management('/config/auth', {
     smtp_user: env.SMTP_USERNAME,
     smtp_pass: env.SMTP_PASSWORD,
     smtp_sender_name: 'PrepOS',
-    smtp_admin_email: z.email().parse(smtpFrom),
+    smtp_admin_email: smtpFrom,
   }),
 });
 const db = new pg.Client({ connectionString: env.DATABASE_URL });

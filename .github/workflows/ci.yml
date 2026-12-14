@@ -27,11 +27,15 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            frontend/package-lock.json
       - name: Check API and Worker bundle
         run: |
-          npm ci --prefix api
+          npm ci --prefix api --no-audit --prefer-offline
           npm audit --prefix api
-          npm ci --prefix frontend
+          npm ci --prefix frontend --no-audit --prefer-offline
           npm run check --prefix api
           ./frontend/node_modules/.bin/wrangler deploy --dry-run --config wrangler.jsonc
       - name: Verify migration and domain invariants
@@ -57,7 +61,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
         run: |
-          npm ci
+          npm ci --no-audit --prefer-offline
           npm audit
       - name: Verify Wrangler types, svelte-check & build
         run: |
@@ -67,10 +71,21 @@ jobs:
           npm run build
       - name: Browser smoke tests
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps --only-shell chromium
           npm run test:e2e
       - name: Wrangler deploy dry-run
         run: npm run cf:dry-run
+      - name: Package verified storefront
+        if: github.event_name != 'pull_request'
+        run: tar -cf storefront.tar -C .svelte-kit kit.js cloudflare cloudflare-tmp/server.js output/server
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
+        with:
+          name: storefront
+          path: frontend/storefront.tar
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
   iac:
     name: OpenTofu Format & Validate

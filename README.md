@@ -12,7 +12,7 @@ CI creates a disposable PostgreSQL database with a minimal Auth schema for integ
 
 ## Deployment
 
-GitHub Actions gates production on the reusable CI workflow. OpenTofu uses the R2 terraform-state bucket and provisions Hyperdrive, media storage, Redis and the storefront domain. The deployment reconciles Auth and database migrations, ships both Workers with their bindings, then checks HTTPS, the menu and database health. See [account migration and rollback](docs/auth-migration.md).
+GitHub Actions gates production on the reusable CI workflow. OpenTofu uses the R2 terraform-state bucket and provisions Hyperdrive, media storage, Redis and the storefront domain. Production deploys the storefront build tested by CI. A single commit limited to frontend/src, frontend/static or frontend/tests can ship just the storefront when its parent is the last successful production run. All other releases reconcile infrastructure, Auth and database migrations and ship both Workers. Run Deploy Production manually after changing secrets. Every release checks HTTPS, the menu and database health. Include `[verify-admin]` in the commit message to test admin sign-in and session revocation. See [account migration and rollback](docs/auth-migration.md).
 
 Set these GitHub Actions secrets for deployment.
 

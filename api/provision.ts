@@ -1,6 +1,7 @@
 // Only run in the deployment job. Admin credentials stay on the runner.
 import { readFile, appendFile } from 'node:fs/promises';
 import pg from 'pg';
+import { mailSettings } from './templates.ts';
 import { smtpSender } from './sender.ts';
 import { z } from 'zod';
 const env = process.env;
@@ -31,7 +32,7 @@ console.log('::add-mask::' + publishable);
 await appendFile(env.GITHUB_ENV!, 'SUPABASE_PUBLISHABLE_KEY=' + publishable + '\n');
 const site = z.url({ protocol: /^https$/ }).parse(env.APP_URL);
 const smtpFrom = env.SMTP_HOST ? smtpSender(env.SMTP_FROM ?? '') : undefined;
-await management('/config/auth', {
+const settings = z.record(z.string(), z.unknown()).parse(await management('/config/auth', {
   site_url: site,
   uri_allow_list: site + '/api/v1/auth/callback',
   mailer_autoconfirm: false,
@@ -40,8 +41,7 @@ await management('/config/auth', {
   security_update_password_require_current_password: true,
   mfa_totp_enroll_enabled: true,
   mfa_totp_verify_enabled: true,
-  mailer_templates_confirmation_content: await readFile('supabase/templates/confirmation.html', 'utf8'),
-  mailer_templates_recovery_content: await readFile('supabase/templates/recovery.html', 'utf8'),
+  ...mailSettings,
   ...(env.SMTP_HOST && {
     smtp_host: env.SMTP_HOST,
     smtp_port: env.SMTP_PORT || '465',
@@ -50,7 +50,11 @@ await management('/config/auth', {
     smtp_sender_name: 'PrepOS',
     smtp_admin_email: smtpFrom,
   }),
-});
+}));
+for (const [key, value] of Object.entries(mailSettings)) {
+  if (String(settings[key]).trim() !== value.trim()) throw Error('Template verification failed for ' + key);
+}
+console.log('Verified 13 Supabase email subjects and templates');
 const db = new pg.Client({ connectionString: env.DATABASE_URL });
 await db.connect();
 try {

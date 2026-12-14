@@ -1,21 +1,19 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "prepos-cloud-kitchen",
-  "main": ".svelte-kit/cloudflare/_worker.js",
+  "main": "worker.ts",
+  "alias": { "prepos-kit": "./.svelte-kit/kit.js" },
   "compatibility_date": "2026-12-11",
   "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "workers_dev": false,
   "preview_urls": false,
-  "placement": {
-    "mode": "smart"
-  },
   "cache": {
     "enabled": true
   },
   "assets": {
     "directory": ".svelte-kit/cloudflare",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": true
   },
   "services": [
     {

@@ -19,6 +19,14 @@ Set these GitHub Actions secrets for deployment.
 - Cloudflare and state storage — CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ZONE_ID, CLOUDFLARE_WORKERS_SUBDOMAIN, DOMAIN_NAME, R2_STATE_ACCESS_KEY_ID, R2_STATE_SECRET_ACCESS_KEY
 - Supabase — SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD, SUPABASE_DB_URL, SUPABASE_PROJECT_REF
 - Redis — UPSTASH_EMAIL, UPSTASH_API_KEY
-- Owner and email — BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD, SMTP_FROM, SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD
+- Owner and email — BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD, SESSION_SECRET, SMTP_FROM, SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD
 
 The dashboard owner publishes dishes and prices from the kitchen console. A fresh deployment starts with an empty menu.
+
+## Public access
+
+Cloudflare runs the storefront Worker before static assets. The public origin requires country IN and city Bengaluru or Bangalore in Cloudflare IP metadata. Missing locations are denied. This also applies to staff and email links. IP location can be inaccurate. The GitHub release check uses an authenticated service binding, a loopback origin and a random credential rotated on deployment.
+
+The storefront issues a one-day signed browser cookie and checks same-origin fetch metadata. The OAuth callback accepts provider navigations. A browser can still automate the same actions as an authorized customer. The Hono Worker has no public hostname and requires the private service binding URL and a server credential derived from SESSION_SECRET (at least 32 random characters). Keep that secret stable across releases. A rotation invalidates storefront cookies and requires both Workers to be updated together.
+
+Edit Supabase email content in api/templates.ts. The release verifies all 13 subjects and HTML bodies against Supabase. Keep the local signup and recovery HTML copies in supabase/templates synchronized. Notification enablement is managed separately.

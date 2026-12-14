@@ -17,13 +17,11 @@ export function isAuthPath(path: string) {
 	return path.startsWith('v1/auth/') || path === 'v1/profile/change-password' || path.startsWith('v1/profile/2fa/');
 }
 
-export function checkOrigin(event: RequestEvent, authPath: boolean) {
+export function checkOrigin(event: RequestEvent) {
 	const { request, url } = event;
 	if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return true;
 	const origin = request.headers.get('Origin');
-	if (origin) return origin === url.origin;
-	// Headless API clients may supply their own bearer. Browser writes need an origin.
-	return !authPath && !request.headers.has('Cookie') && request.headers.has('Authorization');
+	return origin === url.origin;
 }
 
 export async function readAuthInput(request: Request): Promise<Record<string, unknown>> {

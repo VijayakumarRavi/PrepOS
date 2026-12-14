@@ -1,3 +1,22 @@
-<h1>Confirm your PrepOS email</h1>
-<p>Confirm this address to sign in and place an order.</p>
-<p><a href="{{ .SiteURL }}/auth/verify-email?token_hash={{ .TokenHash }}">Confirm email</a></p>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm your PrepOS email</title></head>
+<body style="margin:0;background:#fff9ef">
+<div style="display:none;max-height:0;overflow:hidden">Confirm your email address to finish setting up your account. Then you can order a meal and follow it from our kitchen to your door.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#fff9ef">
+<tr><td align="center" style="padding:32px 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;border:1px solid #e5dfd0;border-radius:18px;background:#ffffff">
+<tr><td bgcolor="#153f31" style="padding:21px 26px;border-radius:17px 17px 0 0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td style="color:#fff9ef;font:bold 30px Georgia,serif;letter-spacing:-1px">PrepOS<span style="color:#ff9768">.</span></td>
+<td align="right" style="color:#fff9ef;font:bold 11px Arial,sans-serif;letter-spacing:1.6px">BENGALURU</td>
+</tr></table></td></tr>
+<tr><td style="padding:30px 26px 24px;color:#32483e;font:16px/25px Arial,sans-serif">
+<h1 style="margin:0 0 14px;color:#153f31;font:bold 30px/36px Georgia,serif">Welcome to PrepOS</h1>
+<p style="margin:0 0 24px">Confirm your email address to finish setting up your account. Then you can order a meal and follow it from our kitchen to your door.</p>
+<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#b73b12" style="border-radius:10px">
+<a style="display:inline-block;padding:15px 23px;color:#ffffff;font:bold 16px Arial,sans-serif;text-decoration:none" href="{{ .SiteURL }}/auth/verify-email?token_hash={{ .TokenHash }}">Confirm email address &nbsp;→</a>
+</td></tr></table>
+<p style="border-top:1px solid #e7e4da;padding-top:20px;margin:26px 0 0;color:#52645a;font-size:14px;line-height:21px">If you didn’t create a PrepOS account, you can safely ignore this email.</p>
+</td></tr></table>
+<p style="font:13px/20px Arial,sans-serif;color:#52645a;margin:20px 0">PrepOS &nbsp;·&nbsp; Homestyle meals in Bengaluru</p>
+</td></tr></table></body></html>

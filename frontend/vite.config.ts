@@ -6,7 +6,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
 	plugins: [sveltekit({
 		alias: { '$lib': 'src/lib' },
-		adapter: process.env.BUILD_TARGET === 'node' ? node() : cloudflare()
+		adapter: process.env.BUILD_TARGET === 'node' ? node() : cloudflare({ config: 'sveltekit.jsonc' })
 	})],
 	resolve: process.env.BUILD_TARGET === 'node' ? { alias: { 'cloudflare:workers': 'node:process' } } : {},
 	server: { port: 5173 }

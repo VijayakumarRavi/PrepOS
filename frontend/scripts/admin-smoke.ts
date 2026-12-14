@@ -1,26 +1,19 @@
-import { getPlatformProxy } from 'wrangler';
+import { storefront } from './probe.ts';
 import assert from 'node:assert/strict';
 
-// Match the local Wrangler proxy origin. The service binding selects the deployed Worker.
-const origin = new URL('https://localhost');
 const email = process.env.BOOTSTRAP_ADMIN_EMAIL;
 const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
 if (!email || !password) throw Error('Admin smoke test requires bootstrap credentials');
 
-// Only use the authenticated service binding. Never send credentials through redirects.
-type Service = { fetch(url: string, init: RequestInit): Promise<Response> };
-const proxy = await getPlatformProxy<{ STOREFRONT: Service }>({
-  configPath: 'scripts/smoke.jsonc', persist: false, envFiles: [], remoteBindings: true
-});
+const app = await storefront();
 let cookie = '';
 async function request(path: string, body?: object) {
-  const response = await proxy.env.STOREFRONT.fetch(new URL('/api/v1/' + path, origin).href, {
+  const response = await app.request(path, {
     method: body ? 'POST' : 'GET',
     redirect: 'manual',
     headers: {
-      Origin: origin.origin, 'Content-Type': 'application/json',
-      // Service binding calls have no browser IP. Use a dedicated test bucket.
-      'CF-Connecting-IP': '192.0.2.41', ...(cookie && { Cookie: cookie })
+      'Content-Type': 'application/json',
+      ...(cookie && { Cookie: cookie })
     },
     body: body ? JSON.stringify(body) : undefined
   });
@@ -42,11 +35,11 @@ try {
   } finally {
     await request('auth/logout', {});
   }
-  const signedOut = await proxy.env.STOREFRONT.fetch(new URL('/api/v1/profile', origin).href, {
+  const signedOut = await app.request('profile', {
     headers: { Cookie: cookie }, redirect: 'manual'
   });
   assert.equal(signedOut.status, 401, 'Logged-out session still active');
   console.log('Admin login, session, restricted menu and logout verified.');
 } finally {
-  await proxy.dispose();
+  await app.dispose();
 }

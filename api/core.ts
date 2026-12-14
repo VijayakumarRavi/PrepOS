@@ -4,6 +4,7 @@ import pg, { type Client } from 'pg';
 import { z } from 'zod';
 
 export type Env = {
+  STOREFRONT_KEY?: string;
   DB: Pick<Hyperdrive, 'connectionString'>;
   MEDIA_BUCKET: R2Bucket;
   SUPABASE_URL: string;

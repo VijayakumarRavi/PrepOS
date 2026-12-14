@@ -2,6 +2,6 @@
   "name": "prepos-release-check",
   "compatibility_date": "2026-12-11",
   "services": [
-    { "binding": "STOREFRONT", "service": "prepos-cloud-kitchen", "remote": true }
+    { "binding": "STOREFRONT", "service": "prepos-cloud-kitchen", "entrypoint": "ReleaseCheck", "remote": true }
   ]
 }

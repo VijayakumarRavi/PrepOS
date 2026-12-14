@@ -25,7 +25,7 @@ The dashboard owner publishes dishes and prices from the kitchen console. A fres
 
 ## Public access
 
-Cloudflare runs the storefront Worker before static assets. The public origin requires country IN and city Bengaluru or Bangalore in Cloudflare IP metadata. Missing locations are denied. This also applies to staff and email links. IP location can be inaccurate. The GitHub release check uses an authenticated service binding, a loopback origin and a random credential rotated on deployment.
+Cloudflare runs the storefront Worker before static assets. The public origin requires country IN and city Bengaluru or Bangalore in Cloudflare IP metadata. Missing locations are denied. This also applies to staff and email links. IP location can be inaccurate. The GitHub release check uses a separate named service binding with a loopback origin and a fixed list of smoke-test routes. It has no public URL.
 
 The storefront issues a one-day signed browser cookie and checks same-origin fetch metadata. The OAuth callback accepts provider navigations. A browser can still automate the same actions as an authorized customer. The Hono Worker has no public hostname and requires the private service binding URL and a server credential derived from SESSION_SECRET (at least 32 random characters). Keep that secret stable across releases. A rotation invalidates storefront cookies and requires both Workers to be updated together.
 

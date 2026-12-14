@@ -2,7 +2,6 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 
 export interface EdgeConfig {
 	PUBLIC_APP_URL?: string;
-	PROBE_TOKEN?: string;
 	STOREFRONT_KEY?: string;
 }
 
@@ -10,10 +9,6 @@ type Visitor = { country?: string | null; city?: string | null };
 
 export function allowedLocation(request: Request & { cf?: Visitor }, env: EdgeConfig) {
 	const { origin } = new URL(request.url);
-	// Only the private release binding uses this origin and a per-deploy credential.
-	if (origin === 'https://localhost') {
-		return Boolean(env.PROBE_TOKEN && request.headers.get('x-release-check') === env.PROBE_TOKEN);
-	}
 	return origin === env.PUBLIC_APP_URL && request.cf?.country === 'IN' &&
 		/^(bengaluru|bangalore)$/i.test(request.cf.city ?? '');
 }

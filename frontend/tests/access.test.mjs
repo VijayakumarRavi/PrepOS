@@ -21,7 +21,7 @@ test('only Bengaluru visitors reach the public Worker, even for static files', a
 		assert.equal(allowedLocation(Object.assign(req, {cf}), config), false);
 	}
 	assert.equal(allowedLocation(new Request('https://localhost'), config), false);
-	assert.equal(allowedLocation(new Request('https://localhost', { headers: { 'x-release-check': 'test-only' } }), config), true);
+	assert.equal(allowedLocation(new Request('https://localhost', { headers: { 'x-release-check': 'test-only' } }), config), false);
 });
 
 test('app requires same-origin fetch, a signed browser cookie and server-managed auth', () => {

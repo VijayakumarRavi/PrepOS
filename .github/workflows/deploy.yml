@@ -100,18 +100,13 @@ jobs:
           KEY_MATERIAL: ${{ secrets.SESSION_SECRET }}
         run: |
           node --input-type=module <<'NODE'
-          import { createHmac, randomBytes } from 'node:crypto';
+          import { createHmac } from 'node:crypto';
           import { appendFileSync } from 'node:fs';
           const key = process.env.KEY_MATERIAL;
           if (!key || key.length < 32) throw Error('SESSION_SECRET must contain at least 32 random characters');
-          const values = {
-            STOREFRONT_KEY: createHmac('sha256', key).update('prepos/frontend-api/v1').digest('hex'),
-            PROBE_TOKEN: randomBytes(32).toString('hex')
-          };
-          for (const [name, value] of Object.entries(values)) {
-            console.log('::add-mask::' + value);
-            appendFileSync(process.env.GITHUB_ENV, name + '=' + value + '\n');
-          }
+          const value = createHmac('sha256', key).update('prepos/frontend-api/v1').digest('hex');
+          console.log('::add-mask::' + value);
+          appendFileSync(process.env.GITHUB_ENV, 'STOREFRONT_KEY=' + value + '\n');
           NODE
 
       - name: Migrate PostgreSQL and reconcile Auth
@@ -160,7 +155,7 @@ jobs:
           umask 077
           secrets_file="$(mktemp)"
           trap 'rm -f "$secrets_file"' EXIT
-          jq -n 'env | {STOREFRONT_KEY, PROBE_TOKEN, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_OAUTH_PROVIDERS,
+          jq -n 'env | {STOREFRONT_KEY, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_OAUTH_PROVIDERS,
             PUBLIC_APP_URL: .APP_URL, UPSTASH_REDIS_REST_URL: .UPSTASH_REST_URL,
             UPSTASH_REDIS_REST_TOKEN: .UPSTASH_REST_TOKEN}' > "$secrets_file"
           npx wrangler deploy --secrets-file "$secrets_file"

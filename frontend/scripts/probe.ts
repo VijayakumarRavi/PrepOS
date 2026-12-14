@@ -4,20 +4,17 @@ import { getPlatformProxy } from 'wrangler';
 type Service = { fetch(url: string, init: RequestInit): Promise<Response> };
 
 export async function storefront() {
-  const token = process.env.PROBE_TOKEN;
-  if (!token) throw Error('Missing release credential');
   const proxy = await getPlatformProxy<{ STOREFRONT: Service }>({
     configPath: 'scripts/smoke.jsonc', persist: false, envFiles: [], remoteBindings: true
   });
   const origin = 'https://localhost';
   async function get(path: string, init: RequestInit = {}) {
     const headers = new Headers(init.headers);
-    headers.set('x-release-check', token!);
     headers.set('Origin', origin);
     headers.set('CF-Connecting-IP', '192.0.2.41');
     headers.set('Sec-Fetch-Site', 'same-origin');
     headers.set('Sec-Fetch-Dest', 'empty');
-    return proxy.env.STOREFRONT.fetch(origin + path, { ...init, headers, redirect: 'manual' });
+    return proxy.env.STOREFRONT.fetch(origin + path, { ...init, headers: Object.fromEntries(headers), redirect: 'manual' });
   }
   try {
     const home = await get('/');

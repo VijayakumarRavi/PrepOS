@@ -1,8 +1,8 @@
 import { getPlatformProxy } from 'wrangler';
 import assert from 'node:assert/strict';
 
-const origin = new URL(process.env.APP_URL!);
-assert.equal(origin.protocol, 'https:');
+// Match the local Wrangler proxy origin. The service binding selects the deployed Worker.
+const origin = new URL('https://localhost');
 const email = process.env.BOOTSTRAP_ADMIN_EMAIL;
 const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
 if (!email || !password) throw Error('Admin smoke test requires bootstrap credentials');

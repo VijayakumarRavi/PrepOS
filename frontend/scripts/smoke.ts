@@ -37,8 +37,9 @@ if (health.status === 403 && health.headers.has('cf-ray')) {
     configPath: 'scripts/smoke.jsonc', persist: false, envFiles: [], remoteBindings: true
   });
   try {
-    const internal: Get = (url, init) => proxy.env.STOREFRONT.fetch(url, {
-      ...init, headers: { ...init?.headers, 'CF-Connecting-IP': '192.0.2.42' }
+    // Miniflare requires a loopback Origin. The binding still targets the deployed Worker.
+    const internal: Get = (url, init) => proxy.env.STOREFRONT.fetch('https://localhost' + new URL(url).pathname, {
+      ...init, headers: { ...init?.headers, Origin: 'https://localhost', 'CF-Connecting-IP': '192.0.2.42' }
     });
     await check(internal, await internal(healthUrl));
   } finally {

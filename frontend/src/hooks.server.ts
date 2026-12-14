@@ -2,7 +2,7 @@ import type { Handle } from '@sveltejs/kit/hooks';
 
 const STOREFRONT_CSP = [
 	"default-src 'self'",
-	"script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js",
+	"script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/",
 	"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
 	"font-src 'self' https://fonts.gstatic.com data:",
 	"img-src 'self' data: blob: https://tile.openstreetmap.org",

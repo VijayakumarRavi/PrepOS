@@ -86,7 +86,9 @@ test('public pages have unique metadata, canonical paths and a working icon', as
 	await page.route('**/api/v1/menu', route=>route.fulfill({json:{categories:[],items:[]}}));
 	const titles = new Set<string>();
 	for(const path of ['/','/menu','/about']) {
-		await page.goto(path);
+		const response = await page.goto(path);
+		const policy = response?.headers()['content-security-policy'] ?? '';
+		expect(policy).toContain('https://static.cloudflareinsights.com/beacon.min.js/');
 		titles.add(await page.title());
 		await expect(page.locator('head meta[name=description]')).toHaveAttribute('content',/.{50,}/);
 		await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href','https://prepos.vjlab.dev'+path);
